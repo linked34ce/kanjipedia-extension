@@ -41,6 +41,18 @@ const variants = new Map([
   ],
   [`${origin}/kotoba/0000000004`, { markup: '白󠄀未󠄀々𠮷󠄀﨑󠄀葛󠄀', links: [] }],
   [`${origin}/kotoba/invalid`, { markup: '螺旋', links: [] }],
+  [
+    `${origin}/kotoba/0000000005`,
+    {
+      markup: '亜阿螺旋',
+      links: [
+        { text: '亜', href: `${origin}/kanji/0000000500` },
+        { text: '阿', href: `${origin}/kanji/0000002900` },
+        expected[0],
+        expected[1],
+      ],
+    },
+  ],
 ]);
 
 async function saved(url) {
