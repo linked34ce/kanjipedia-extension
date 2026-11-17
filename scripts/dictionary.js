@@ -3,12 +3,19 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv from 'ajv';
 import { hash, readJSON } from '../collector/store.js';
+import { isKanjiGrapheme } from '../shared/kanji.js';
 
 export const root = fileURLToPath(new URL('../', import.meta.url));
 
-export async function validateDictionary(dictionary) {
+export async function validateDictionary(dictionary, { kanji = false } = {}) {
   const schema = JSON.parse(
-    await fs.readFile(path.join(root, 'data/dictionary.schema.json'), 'utf8'),
+    await fs.readFile(
+      path.join(
+        root,
+        kanji ? 'data/kanji.schema.json' : 'data/dictionary.schema.json',
+      ),
+      'utf8',
+    ),
   );
   const validate = new Ajv({ allErrors: true, ownProperties: true }).compile(
     schema,
@@ -17,12 +24,28 @@ export async function validateDictionary(dictionary) {
   if (!validate(dictionary))
     throw new Error(`Dictionary schema: ${JSON.stringify(validate.errors)}`);
 
+  if (kanji) {
+    const owners = new Map();
+
+    for (const [character, candidates] of Object.entries(dictionary.entries)) {
+      if (!isKanjiGrapheme(character))
+        throw new Error(`漢字1書記素ではないキーです: ${character}`);
+
+      for (const { path } of candidates) {
+        if (owners.has(path) && owners.get(path) !== character)
+          throw new Error(`漢字URLに異なる文字があります: ${path}`);
+
+        owners.set(path, character);
+      }
+    }
+  }
+
   return dictionary;
 }
 
-export async function loadDictionary(input) {
+export async function loadDictionary(input, options) {
   const body = await fs.readFile(input, 'utf8');
-  const dictionary = await validateDictionary(JSON.parse(body));
+  const dictionary = await validateDictionary(JSON.parse(body), options);
   const manifest = await readJSON(
     path.join(path.dirname(input), 'manifest.json'),
     null,
