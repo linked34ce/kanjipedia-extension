@@ -42,6 +42,7 @@ const { positionals, values } = parseArgs({
     group: { type: 'string' },
     input: { type: 'string' },
     'kanji-input': { type: 'string' },
+    base: { type: 'string' },
     'seed-page': { type: 'string' },
     'from-survey': { type: 'boolean' },
     path: { type: 'string' },
@@ -49,12 +50,20 @@ const { positionals, values } = parseArgs({
   },
 });
 const command = values.help ? 'help' : (positionals[0] ?? 'help');
+const kanjiCommand = [
+  'collect-kanji',
+  'resume-kanji',
+  'reparse-kanji',
+  'report-kanji',
+  'export-kanji',
+].includes(command);
+const action = kanjiCommand ? command.replace(/-kanji$/, '') : command;
 const local = path.join(root, '.local');
 const runDirectory = (id) => {
   if (!/^[a-zA-Z0-9-]+$/.test(id ?? ''))
     throw new Error('Provide --run RUN_ID');
 
-  return path.join(local, 'runs', id);
+  return path.join(local, kanjiCommand ? 'kanji-runs' : 'runs', id);
 };
 const print = (value) => console.log(JSON.stringify(value, null, 2));
 let release;
@@ -68,6 +77,9 @@ try {
   if (command === 'help') {
     console.log(
       'survey [--group terms|search|kana|article|target|kotoba-kanji|kanji-articles|kotoba-style] [--refresh] [--max-requests 10]\ncollect [--prefixes あ,か] [--full] [--from-survey] [--seed-page 2] [--max-requests 10]\nresume --run ID [--max-requests 10]\nreparse --run ID (offline)\nreport --run ID\nexport --run ID [--partial]\nexport-kanji-seed (offline; verified partial data)\nbuild [--input FILE] [--kanji-input FILE]\nvalidate [--input FILE] [--kanji-input FILE]\nreview-variants --path /kotoba/0005614200 --variants 白亜,白堊 (offline)\nreset-failures (preserves cooldown and daily budget)',
+    );
+    console.log(
+      'survey --group kanji-reading [--refresh]\ncollect-kanji [--prefixes あ,ら,ゔ] [--full] [--base FILE] [--from-survey] [--max-requests 10]\nresume-kanji --run ID [--max-requests 10]\nreparse-kanji --run ID (offline)\nreport-kanji --run ID\nexport-kanji --run ID [--partial]',
     );
   } else if (command === 'build' || command === 'validate') {
     let input = values.input;
@@ -103,7 +115,7 @@ try {
             ),
           },
     );
-  } else if (command === 'report') {
+  } else if (action === 'report') {
     print(
       reportRun(
         await readJSON(path.join(runDirectory(values.run), 'run.json')),
@@ -249,7 +261,7 @@ try {
         try {
           result = await gate.get(url);
         } catch (error) {
-          if (!error.response) throw error;
+          if (!error.retryable || !error.response) throw error;
 
           result = error.response; // 調査では5xxを再試行せず、一度だけ記録する
         }
@@ -294,10 +306,10 @@ try {
       gate.state.consecutiveFailures = 0;
       await gate.save(gate.state);
       print({ reset: true, cooldownUntil: gate.state.cooldownUntil });
-    } else if (['collect', 'resume', 'reparse', 'export'].includes(command)) {
+    } else if (['collect', 'resume', 'reparse', 'export'].includes(action)) {
       let run;
 
-      if (command === 'collect') {
+      if (action === 'collect') {
         const requested = (values.prefixes ?? (values.full ? '' : 'あ'))
           .split(',')
           .filter(Boolean);
@@ -324,12 +336,51 @@ try {
 
         if (!Number.isSafeInteger(seedPage) || seedPage < 1)
           throw new Error('Invalid seed page');
+        if (kanjiCommand && seedPage !== 1)
+          throw new Error('漢字収集はページ1から開始してください');
 
-        run = createRun(selected, { full: Boolean(values.full), seedPage });
-        run.verifiedVariants = await readJSON(
-          path.join(local, 'verified-variants.json'),
-          [],
-        );
+        run = createRun(selected, {
+          full: Boolean(values.full),
+          seedPage,
+          kind: kanjiCommand ? 'kanji' : 'kotoba',
+        });
+
+        if (kanjiCommand) {
+          if (values.base) {
+            const base = await loadDictionary(values.base, { kanji: true });
+            const source = await readJSON(
+              path.join(path.dirname(values.base), 'manifest.json'),
+            );
+
+            if (source.sha256 !== hash(base.body))
+              throw new Error('漢字基準辞書のハッシュが一致しません');
+
+            run.base = {
+              runId: source.runId,
+              sha256: source.sha256,
+              dictionaryKeys: Object.keys(base.dictionary.entries).length,
+            };
+            run.baseRecords = Object.entries(base.dictionary.entries).flatMap(
+              ([character, candidates]) =>
+                candidates.map(({ path }) => ({
+                  character,
+                  path,
+                  rawDisplay: character,
+                  source: { kind: 'published-snapshot', ...run.base },
+                })),
+            );
+          }
+
+          await writeJSON(path.join(runDirectory(run.runId), 'run.json'), run);
+          print({ runId: run.runId, kind: 'kanji' });
+        } else {
+          if (values.base) throw new Error('--baseは漢字収集専用です');
+
+          run.verifiedVariants = await readJSON(
+            path.join(local, 'verified-variants.json'),
+            [],
+          );
+        }
 
         if (values['from-survey']) {
           const surveyDirectory = path.join(local, 'survey');
@@ -340,13 +391,21 @@ try {
             const evidence = await readJSON(path.join(surveyDirectory, file));
             const url = new URL(evidence.url);
 
-            if (url.pathname !== '/search' || evidence.status !== 200) continue;
+            if (
+              url.pathname !== '/search' ||
+              evidence.status !== 200 ||
+              url.searchParams.get(kanjiCommand ? 'ky' : 'wy') !== '1'
+            )
+              continue;
 
             const prefix = url.searchParams.get('k');
 
             if (!selected.some((p) => p.prefix === prefix)) continue;
 
-            const page = searchPage(url, prefix);
+            const page = (kanjiCommand ? kanjiReadingPage : searchPage)(
+              url,
+              prefix,
+            );
 
             addPage(run, prefix, page);
 
@@ -359,21 +418,31 @@ try {
             if (hash(html) !== evidence.bodyHash)
               throw new Error('Survey hash mismatch');
 
+            const job = run.queue.find(
+              (j) => j.prefix === prefix && j.page === page,
+            );
+
+            if (job.bodyHash) {
+              if (job.bodyHash !== evidence.bodyHash)
+                throw new Stop('同じ検索ページの保存応答が一致しません');
+
+              continue;
+            }
+
             const directory = runDirectory(run.runId);
 
+            await writeJSON(path.join(directory, `${stem}.response.json`), {
+              ...evidence,
+              body: html,
+            });
             await atomicWrite(path.join(directory, `${stem}.html`), html);
-            await writeJSON(
-              path.join(directory, `${stem}.response.json`),
-              evidence,
-            );
-            Object.assign(
-              run.queue.find((j) => j.prefix === prefix && j.page === page),
-              {
-                state: 'inflight',
-                bodyFile: `${stem}.html`,
-                bodyHash: evidence.bodyHash,
-              },
-            );
+            Object.assign(job, {
+              state: 'inflight',
+              bodyFile: `${stem}.html`,
+              bodyHash: evidence.bodyHash,
+            });
+            if (kanjiCommand)
+              await writeJSON(path.join(directory, 'run.json'), run);
           }
 
           // 要求枠を消費する前に、取り込んだ証跡をすべてオフラインで処理する。
@@ -383,25 +452,32 @@ try {
         }
 
         await writeJSON(path.join(runDirectory(run.runId), 'run.json'), run);
-        print({ runId: run.runId });
+        if (!kanjiCommand) print({ runId: run.runId });
       } else
         run = await readJSON(path.join(runDirectory(values.run), 'run.json'));
 
-      if (command === 'reparse')
+      if (kanjiCommand && run.kind !== 'kanji')
+        throw new Error('漢字収集runではありません');
+
+      if (action === 'reparse' && !kanjiCommand)
         run.verifiedVariants = await readJSON(
           path.join(local, 'verified-variants.json'),
           run.verifiedVariants ?? [],
         );
 
-      if (command === 'export')
+      if (action === 'export')
         print(
-          await exportRun(run, path.join(root, 'data'), {
-            partial: Boolean(values.partial),
-          }),
+          await exportRun(
+            run,
+            path.join(root, kanjiCommand ? 'data/kanji' : 'data'),
+            {
+              partial: Boolean(values.partial),
+            },
+          ),
         );
       else {
         const report = await processRun(run, runDirectory(run.runId), gate, {
-          reparse: command === 'reparse',
+          reparse: action === 'reparse',
           cancelled: () => cancelled,
           progress: print,
         });

@@ -2,7 +2,7 @@
 
 拡張の開発、事前調査、データ収集・更新、ビルド、検証に関する手順です。拡張の導入・仕様・使い方は [README](../README.md) を参照してください。
 
-調査の観測結果と利用条件の確認状況は [サイト確認記録](site-status.md)、実装・テスト結果と収集範囲は [実装・受入検証](verification.md) に記録しています。下つきリンク補完は実装済みで、87検索範囲の全468ページを収集済みです。解析保留5,513行は対応表から除外しています。言葉の大見出しから漢字一字ずつリンクする機能も実装済みで、現在は螺・旋の2字に部分対応しています。全収録漢字の汎用収集は未実装です。公開方針は下記のとおり、ユーザーの判断に基づいてGitHubのみを対象にしています。
+調査の観測結果と利用条件の確認状況は [サイト確認記録](site-status.md)、実装・テスト結果と収集範囲は [実装・受入検証](verification.md) に記録しています。下つきリンク補完は実装済みで、87検索範囲の全468ページを収集済みです。解析保留5,513行は対応表から除外しています。言葉の大見出しから漢字一字ずつリンクする機能も実装済みです。漢字の読み検索による収集・再開・部分出力にも対応し、現在の公開範囲は`data/kanji/published/manifest.json`に記録します。全収録漢字の収集は完了していません。公開方針は下記のとおり、ユーザーの判断に基づいてGitHubのみを対象にしています。
 
 GitHub向けの対応表は `data/published/`、その対応表から生成した読み込み用ファイルは `extension/data.js` と `extension/content.js` に保存し、Git管理します。取得HTML、HTTP証跡、収集キュー、ローカルの収集世代はGit対象外です。新しいチェックアウトからも追加収集なしで拡張を読み込めます。実サイト上でのChrome手動確認は未実施です。
 
@@ -179,7 +179,7 @@ node collector/cli.js survey --group kotoba-style
 node collector/cli.js export-kanji-seed
 ```
 
-`export-kanji-seed`は追加HTTPなしで検索条件・文字・URL・記事・先頭リンクと各本文ハッシュを照合し、原表示と出典を`.local/kanji-runs/RUN_ID/records.json`、部分原本を`data/kanji/partial/RUN_ID/`へ保存します。既存の言葉runと`data/current.json`は変更しません。全収録漢字のキューや完成世代参照はまだありません。確認済みの単一結果構造以外は採用せず、不足・解析保留をmanifestに残します。
+`export-kanji-seed`は追加HTTPなしで検索条件・文字・URL・記事・先頭リンクと各本文ハッシュを照合し、原表示と出典を`.local/kanji-runs/RUN_ID/records.json`、部分原本を`data/kanji/partial/RUN_ID/`へ保存します。この初期照合では確認済みの単一結果構造以外を採用しません。読み検索の本収集には別の`collect-kanji`・`resume-kanji`・`reparse-kanji`・`report-kanji`・`export-kanji`を使います。専用run・基準世代の継承・出力先・小規模収集で検出した件数不整合は[漢字の収集手順](kanji-collection.md)を参照してください。既存の言葉runと`data/current.json`は変更せず、不足・解析保留をmanifestに残します。
 
 ```powershell
 node scripts/package-data.js --input data/published/dictionary.json --kanji-input data/kanji/partial/RUN_ID/dictionary.json

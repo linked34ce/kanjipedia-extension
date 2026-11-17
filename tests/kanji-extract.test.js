@@ -17,6 +17,7 @@ test('漢字の読み検索は言葉検索と条件を混同せず、省略ペ�
     kanjiReadingPage('/search?k=あ&ky=1&sk=leftHand&page=2', 'あ'),
     2,
   );
+  assert.throws(() => kanjiReadingURL('あ\n'), /読み接頭辞/);
 
   for (const value of [
     '/search?k=あ&wy=1&sk=leftHand',
@@ -27,6 +28,8 @@ test('漢字の読み検索は言葉検索と条件を混同せず、省略ペ�
     '/search?k=あ&ky=1&sk=leftHand&ky=1',
     'https://evil.test/search?k=あ&ky=1&sk=leftHand',
     '/search?k=あ&ky=1&sk=leftHand#x',
+    '/search?k=あ&ky=1&sk=leftHand#',
+    '/search?k=あ&ky=1&sk=leftHand&page=2%0A',
   ])
     assert.throws(() => kanjiReadingPage(value, 'あ'), /ページ条件/, value);
 });

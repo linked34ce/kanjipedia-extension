@@ -175,6 +175,72 @@ test('入力ハッシュが不一致なら公開済み辞書・manifest・生成
   );
 });
 
+test('漢字の未受入範囲と基準世代を公開要約に残し、完了状態の偽装と生証跡の混入を拒否する', async (t) => {
+  const { temporary, input, kanjiInput } = await packageInput(t);
+  const sourceFile = path.join(path.dirname(kanjiInput), 'manifest.json');
+  const source = await readJSON(sourceFile);
+
+  source.coverage.kind = 'reading-prefixes';
+  source.prefixes = [
+    {
+      prefix: 'あ',
+      total: 2,
+      pages: 2,
+      rows: 1,
+      uniqueURLs: 1,
+      duplicateRows: 0,
+      missingPages: [2],
+      consistent: false,
+      unresolved: 0,
+      observedRows: 1,
+      observedUniqueURLs: 1,
+      observedUnresolved: 0,
+      failedPages: [],
+      unfetchedPages: [2],
+      body: '<html>private</html>',
+      headers: { cookie: 'private' },
+    },
+  ];
+  source.base = {
+    runId: 'previous-run',
+    sha256: 'a'.repeat(64),
+    dictionaryKeys: 1,
+    records: [{ body: 'private' }],
+  };
+  source.ambiguousCharacters = 0;
+  source.unresolvedPages = 1;
+  await writeJSON(sourceFile, source);
+
+  const options = {
+    directory: path.join(temporary, 'published'),
+    kanjiDirectory: path.join(temporary, 'kanji-published'),
+    extensionOutput: path.join(temporary, 'extension'),
+    kanjiInput,
+  };
+
+  await packageData(input, options);
+
+  const publicFile = path.join(options.kanjiDirectory, 'manifest.json');
+  const before = await fs.readFile(publicFile);
+  const published = JSON.parse(before);
+
+  assert.equal(published.complete, false);
+  assert.deepEqual(published.prefixes[0].missingPages, [2]);
+  assert.deepEqual(published.prefixes[0].unfetchedPages, [2]);
+  assert.equal(published.prefixes[0].observedRows, 1);
+  assert.equal(published.prefixes[0].body, undefined);
+  assert.equal(published.prefixes[0].headers, undefined);
+  assert.deepEqual(published.base, {
+    runId: 'previous-run',
+    sha256: 'a'.repeat(64),
+    dictionaryKeys: 1,
+  });
+
+  await writeJSON(sourceFile, { ...source, complete: true });
+  await assert.rejects(packageData(input, options), /完了状態と検索範囲/);
+  assert.deepEqual(await fs.readFile(publicFile), before);
+});
+
 for (const [label, change, reason] of [
   [
     '漢字ハッシュの不一致',

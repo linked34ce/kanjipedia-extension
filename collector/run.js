@@ -1,23 +1,32 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { extractSearch, searchURL } from './extract.js';
 import { atomicWrite, readJSON, writeJSON, hash } from './store.js';
 import { Stop, scheduleRetry } from './http.js';
-import { stableDictionary, PARSER_VERSION } from '../shared/core.js';
 import { validateDictionary } from '../scripts/dictionary.js';
+import {
+  runAdapter,
+  baseRecords,
+  kanjiManifestDetails,
+} from './run-adapters.js';
 
-export function createRun(prefixes, { full = false, seedPage = 1 } = {}) {
+export function createRun(
+  prefixes,
+  { full = false, seedPage = 1, kind = 'kotoba' } = {},
+) {
+  const adapter = runAdapter({ kind });
+
   return {
+    ...(kind === 'kanji' ? { kind, baseRecords: [] } : {}),
     runId: randomUUID(),
     createdAt: new Date().toISOString(),
-    parserVersion: PARSER_VERSION,
+    parserVersion: adapter.version,
     full,
     prefixPlan: prefixes,
     queue: prefixes.map(({ prefix }) => ({
       prefix,
       page: seedPage,
-      conditions: 'wy=1&sk=leftHand',
+      conditions: adapter.conditions,
       state: 'pending',
       attempts: 0,
     })),
@@ -66,7 +75,7 @@ async function restorePage(files) {
   return { html, evidence };
 }
 
-async function fetchPage(job, files, gate, save) {
+async function fetchPage(job, files, gate, save, adapter) {
   await gate.ensureRobots('https://www.kanjipedia.jp');
   job.state = 'inflight';
   await save();
@@ -76,13 +85,22 @@ async function fetchPage(job, files, gate, save) {
     let result;
 
     try {
-      result = await gate.get(searchURL(job.prefix, job.page));
+      result = await gate.get(adapter.url(job.prefix, job.page));
     } catch (error) {
       if (gate.used > usedBefore) job.attempts++;
 
       job.httpAttempts = (job.httpAttempts ?? 0) + gate.used - usedBefore;
       job.error = error.message;
       job.status = error.response?.status;
+      if (error.response) {
+        job.fetchedAt = error.response.fetchedAt;
+        job.failureHash = hash(error.response.body);
+        job.failureFile = `${files.bodyFile}.failure.json`;
+        await writeJSON(path.join(path.dirname(files.html), job.failureFile), {
+          ...error.response,
+          bodyHash: job.failureHash,
+        });
+      }
       await save();
 
       if (!error.retryable || job.attempts >= 3) throw error;
@@ -108,7 +126,16 @@ async function fetchPage(job, files, gate, save) {
 
 function parsePage(run, job, { html, evidence }) {
   try {
-    return extractSearch(html, {
+    const adapter = runAdapter(run);
+
+    if (
+      run.kind === 'kanji' &&
+      (evidence.status !== 200 ||
+        adapter.page(evidence.url, job.prefix) !== job.page)
+    )
+      throw new Error('漢字検索の保存応答条件が一致しません');
+
+    return adapter.extract(html, {
       prefix: job.prefix,
       page: job.page,
       verifiedVariants: run.verifiedVariants ?? [],
@@ -126,13 +153,15 @@ export function addPage(run, prefix, page) {
     run.queue.push({
       prefix,
       page,
-      conditions: 'wy=1&sk=leftHand',
+      conditions: runAdapter(run).conditions,
       state: 'pending',
       attempts: 0,
     });
 }
 
 export function acceptPage(run, job, parsed) {
+  if (run.kind === 'kanji') job.parsed = parsed;
+
   const others = run.queue.filter(
     (j) => j !== job && j.prefix === job.prefix && j.state === 'done',
   );
@@ -165,12 +194,30 @@ export function acceptPage(run, job, parsed) {
 
   job.parsed = parsed;
   job.state = 'done';
-  job.parserVersion = PARSER_VERSION;
+  job.parserVersion = runAdapter(run).version;
 
   for (let page = 1; page <= lastPage; page++) addPage(run, job.prefix, page);
 
   const report = reportRun(run);
   const current = report.prefixes.find((p) => p.prefix === job.prefix);
+
+  if (run.kind === 'kanji') {
+    if (report.conflicts.length)
+      throw new Stop(`Conflicting item data: ${report.conflicts.join(', ')}`);
+
+    const paths = new Set(
+      [...parsed.records, ...parsed.diagnostics].map((record) => record.path),
+    );
+
+    if (
+      others.some((other) =>
+        [...other.parsed.records, ...other.parsed.diagnostics].some((record) =>
+          paths.has(record.path),
+        ),
+      )
+    )
+      throw new Stop('漢字検索の別ページで項目URLが反復しています');
+  }
 
   if (!current.missingPages.length && !current.consistent) {
     job.state = 'failed';
@@ -195,6 +242,7 @@ export async function processRun(
   { reparse = false, cancelled = () => false, progress = () => {} } = {},
 ) {
   const save = () => writeJSON(path.join(directory, 'run.json'), run);
+  const adapter = runAdapter(run);
 
   if (reparse) {
     // 保存済みの証跡全体を1つの世代として、現在のパーサーで再検証する。
@@ -222,6 +270,9 @@ export async function processRun(
     if (job.state === 'done') continue;
 
     try {
+      if (run.kind === 'kanji' && job.conditions !== adapter.conditions)
+        throw new Stop('漢字キューの検索条件が一致しません');
+
       // run.jsonの更新前に中断しても応答を復元できるよう、ファイル名をジョブごとに固定する。
       const files = pageFiles(directory, job);
       let page = await restorePage(files);
@@ -237,7 +288,7 @@ export async function processRun(
         if (job.attempts >= 3)
           throw new Stop('Exhausted page; investigate before a new run');
 
-        page = await fetchPage(job, files, gate, save);
+        page = await fetchPage(job, files, gate, save, adapter);
       }
 
       const { evidence } = page;
@@ -291,6 +342,7 @@ export function reportRun(run) {
       [...j.parsed.records, ...j.parsed.diagnostics].map((r) => r.path),
     );
     const uniqueURLs = new Set(paths).size;
+    const observed = jobs.filter((job) => job.parsed);
     const missingPages = pages
       ? Array.from({ length: pages }, (_, i) => i + 1).filter(
           (page) => !done.some((j) => j.page === page),
@@ -299,6 +351,33 @@ export function reportRun(run) {
 
     return {
       ...plan,
+      ...(run.kind === 'kanji'
+        ? {
+            observedRows: observed.reduce(
+              (count, job) => count + job.parsed.rowCount,
+              0,
+            ),
+            observedUniqueURLs: new Set(
+              observed.flatMap((job) =>
+                [...job.parsed.records, ...job.parsed.diagnostics].map(
+                  (record) => record.path,
+                ),
+              ),
+            ).size,
+            observedUnresolved: observed.reduce(
+              (count, job) => count + job.parsed.diagnostics.length,
+              0,
+            ),
+            failedPages: jobs
+              .filter((job) => job.state === 'failed')
+              .map((job) => job.page)
+              .sort((a, b) => a - b),
+            unfetchedPages: jobs
+              .filter((job) => !job.bodyFile)
+              .map((job) => job.page)
+              .sort((a, b) => a - b),
+          }
+        : {}),
       verification: !missingPages.length ? 'verified' : 'unconfirmed',
       total,
       pages,
@@ -316,17 +395,23 @@ export function reportRun(run) {
       unresolved: done.reduce((n, j) => n + j.parsed.diagnostics.length, 0),
     };
   });
-  const records = run.queue
-    .filter((j) => j.state === 'done')
-    .flatMap((j) => j.parsed.records);
+  const records = [
+    ...baseRecords(run),
+    ...run.queue
+      .filter((j) => j.state === 'done')
+      .flatMap((j) => j.parsed.records),
+  ];
   const byPath = new Map(),
     conflicts = [];
 
   // 停止したページの解析結果も照合し、再開や部分出力で矛盾の記録を失わないようにする。
-  const conflictRecords = run.queue.flatMap((j) => j.parsed?.records ?? []);
+  const conflictRecords = [
+    ...baseRecords(run),
+    ...run.queue.flatMap((j) => j.parsed?.records ?? []),
+  ];
 
   for (const record of conflictRecords) {
-    const signature = JSON.stringify([record.variants, record.reading]);
+    const signature = runAdapter(run).signature(record);
 
     if (
       byPath.has(record.path) &&
@@ -362,15 +447,19 @@ export async function exportRun(run, outputRoot, { partial = false } = {}) {
       2,
     );
 
-  const records = run.queue
-    .filter((j) => j.state === 'done')
-    .flatMap((j) => j.parsed.records);
+  const adapter = runAdapter(run);
+  const records = [
+    ...baseRecords(run),
+    ...run.queue
+      .filter((j) => j.state === 'done')
+      .flatMap((j) => j.parsed.records),
+  ];
   const excluded = new Set(report.conflicts);
-  const dictionary = stableDictionary(
+  const dictionary = adapter.dictionary(
     records.filter((r) => !excluded.has(r.path)),
   );
 
-  await validateDictionary(dictionary);
+  await validateDictionary(dictionary, adapter.validation);
 
   const body = `${JSON.stringify(dictionary, null, 2)}\n`;
   const directory = path.join(
@@ -379,20 +468,21 @@ export async function exportRun(run, outputRoot, { partial = false } = {}) {
     run.runId,
   );
   const fetchedTimes = run.queue
-    .filter((j) => j.state === 'done')
+    .filter((j) => run.kind === 'kanji' || j.state === 'done')
     .map((j) => j.fetchedAt)
     .filter(Boolean)
     .sort();
   const manifest = {
     ...report,
     schemaVersion: 1,
-    parserVersion: PARSER_VERSION,
+    parserVersion: adapter.version,
     sha256: hash(body),
     generatedAt: new Date().toISOString(),
     runCreatedAt: run.createdAt,
     startedAt: fetchedTimes[0] ?? null,
     finishedAt: fetchedTimes.at(-1) ?? null,
     dictionaryKeys: Object.keys(dictionary.entries).length,
+    ...kanjiManifestDetails(run, report, dictionary),
     redistribution: 'github-only-user-approved',
   };
 

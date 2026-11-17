@@ -5,6 +5,148 @@ import { fileURLToPath } from 'node:url';
 import { buildExtension } from './build.js';
 import { root, validateDictionary, loadDictionary } from './dictionary.js';
 import { atomicWrite, hash, readJSON, writeJSON } from '../collector/store.js';
+import { safeKanjiPath } from '../shared/kanji.js';
+
+function kanjiCollectionSummary(source) {
+  const result = {};
+
+  if (
+    (source.schemaVersion !== undefined && source.schemaVersion !== 1) ||
+    typeof source.parserVersion !== 'string' ||
+    typeof source.runId !== 'string' ||
+    typeof source.complete !== 'boolean' ||
+    ['records', 'uniqueURLs', 'unresolved'].some(
+      (key) => !Number.isSafeInteger(source[key]) || source[key] < 0,
+    )
+  )
+    throw new Error('漢字manifestの基本情報が不正です');
+
+  for (const key of ['startedAt', 'finishedAt', 'generatedAt', 'runCreatedAt'])
+    if (
+      source[key] !== undefined &&
+      source[key] !== null &&
+      (typeof source[key] !== 'string' ||
+        !Number.isFinite(Date.parse(source[key])))
+    )
+      throw new Error('漢字manifestの日時が不正です');
+
+  if (source.prefixes !== undefined) {
+    if (!Array.isArray(source.prefixes))
+      throw new Error('漢字manifestの検索範囲が不正です');
+
+    result.prefixes = source.prefixes.map((prefix) => {
+      if (
+        !/^[ぁ-ゖ]{1,16}$/u.test(prefix.prefix) ||
+        ['status', 'verification', 'reason'].some(
+          (key) => prefix[key] !== undefined && typeof prefix[key] !== 'string',
+        ) ||
+        !Array.isArray(prefix.missingPages) ||
+        !prefix.missingPages.every(
+          (page) => Number.isSafeInteger(page) && page > 0,
+        ) ||
+        typeof prefix.consistent !== 'boolean' ||
+        ![
+          'total',
+          'pages',
+          'rows',
+          'uniqueURLs',
+          'duplicateRows',
+          'unresolved',
+        ].every(
+          (key) =>
+            prefix[key] === null ||
+            (Number.isSafeInteger(prefix[key]) && prefix[key] >= 0),
+        )
+      )
+        throw new Error('漢字manifestの検索範囲が不正です');
+
+      for (const key of [
+        'observedRows',
+        'observedUniqueURLs',
+        'observedUnresolved',
+      ])
+        if (
+          prefix[key] !== undefined &&
+          (!Number.isSafeInteger(prefix[key]) || prefix[key] < 0)
+        )
+          throw new Error('漢字manifestの観測件数が不正です');
+
+      for (const key of ['failedPages', 'unfetchedPages'])
+        if (
+          prefix[key] !== undefined &&
+          (!Array.isArray(prefix[key]) ||
+            !prefix[key].every(
+              (page) => Number.isSafeInteger(page) && page > 0,
+            ))
+        )
+          throw new Error('漢字manifestの未受入ページが不正です');
+
+      return Object.fromEntries(
+        [
+          'prefix',
+          'status',
+          'verification',
+          'reason',
+          'total',
+          'pages',
+          'rows',
+          'uniqueURLs',
+          'duplicateRows',
+          'missingPages',
+          'consistent',
+          'unresolved',
+          'observedRows',
+          'observedUniqueURLs',
+          'observedUnresolved',
+          'failedPages',
+          'unfetchedPages',
+        ].map((key) => [key, prefix[key]]),
+      );
+    });
+  }
+
+  if (
+    source.coverage?.kind === 'reading-prefixes' &&
+    (!result.prefixes?.length ||
+      (source.complete === true &&
+        result.prefixes.some(
+          (prefix) => prefix.missingPages.length || !prefix.consistent,
+        )))
+  )
+    throw new Error('漢字manifestの完了状態と検索範囲が一致しません');
+
+  if (source.base) {
+    if (
+      typeof source.base.runId !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(source.base.sha256) ||
+      !Number.isSafeInteger(source.base.dictionaryKeys) ||
+      source.base.dictionaryKeys < 0
+    )
+      throw new Error('漢字manifestの基準世代が不正です');
+
+    result.base = {
+      runId: source.base.runId,
+      sha256: source.base.sha256,
+      dictionaryKeys: source.base.dictionaryKeys,
+    };
+  }
+
+  for (const key of ['ambiguousCharacters', 'unresolvedPages'])
+    if (source[key] !== undefined) {
+      if (!Number.isSafeInteger(source[key]) || source[key] < 0)
+        throw new Error('漢字manifestの集計値が不正です');
+
+      result[key] = source[key];
+    }
+
+  if (
+    !Array.isArray(source.conflicts) ||
+    source.conflicts.some((value) => safeKanjiPath(value) !== value)
+  )
+    throw new Error('漢字manifestの矛盾URLが不正です');
+
+  return result;
+}
 
 // 生の証跡を配布に混入させないよう、対応表と収集範囲の要約だけを出力する。
 export async function packageData(
@@ -49,6 +191,8 @@ export async function packageData(
     schemaVersion: kanji.dictionary.schemaVersion,
     parserVersion: kanjiSource.parserVersion,
     runId: kanjiSource.runId,
+    generatedAt: kanjiSource.generatedAt,
+    runCreatedAt: kanjiSource.runCreatedAt,
     startedAt: kanjiSource.startedAt,
     finishedAt: kanjiSource.finishedAt,
     complete: kanjiSource.complete === true,
@@ -56,6 +200,7 @@ export async function packageData(
     uniqueURLs: kanjiSource.uniqueURLs,
     unresolved: kanjiSource.unresolved,
     conflicts: kanjiSource.conflicts,
+    ...kanjiCollectionSummary(kanjiSource),
     coverage: {
       kind: coverage.kind,
       searchType: coverage.searchType,

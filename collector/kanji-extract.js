@@ -5,7 +5,10 @@ import { safeKanjiPath, isKanjiGrapheme } from '../shared/kanji.js';
 export const KANJI_READING_PARSER_VERSION = '1.0.0';
 
 export function kanjiReadingURL(prefix, page = 1, explicitFirst = false) {
-  if (!/^[ぁ-ゖー]{1,16}$/u.test(prefix))
+  if (
+    typeof prefix !== 'string' ||
+    /^[ぁ-ゖー]{1,16}$/u.exec(prefix)?.[0] !== prefix
+  )
     throw new Error('漢字の読み接頭辞はひらがなで指定してください');
   if (!Number.isSafeInteger(page) || page < 1)
     throw new Error('漢字検索のページ番号が不正です');
@@ -27,14 +30,14 @@ export function kanjiReadingPage(value, prefix) {
     url.origin !== ORIGIN ||
     url.username ||
     url.password ||
-    url.hash ||
+    url.href.includes('#') ||
     url.pathname !== '/search' ||
     url.searchParams.get('k') !== prefix ||
     url.searchParams.get('ky') !== '1' ||
     url.searchParams.get('sk') !== 'leftHand' ||
     keys.some((key) => !['k', 'ky', 'sk', 'page'].includes(key)) ||
     new Set(keys).size !== keys.length ||
-    !/^[1-9][0-9]*$/.test(page) ||
+    /^[1-9][0-9]*$/.exec(page)?.[0] !== page ||
     !Number.isSafeInteger(Number(page))
   )
     throw new Error('漢字検索のページ条件が一致しません');

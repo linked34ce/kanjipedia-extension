@@ -1,0 +1,397 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { promises as fs } from 'node:fs';
+import { temporaryDirectory } from './helpers/files.js';
+import {
+  createRun,
+  processRun,
+  reportRun,
+  exportRun,
+} from '../collector/run.js';
+import { HttpGate } from '../collector/http.js';
+import { readJSON, writeJSON, hash } from '../collector/store.js';
+import { kanjiRow, kanjiSearchFixture } from './fixtures/kanji-search.js';
+
+const plan = (prefixes = ['あ']) =>
+  prefixes.map((prefix) => ({ prefix, status: 'target' }));
+const runFor = (prefixes) => createRun(plan(prefixes), { kind: 'kanji' });
+
+test('未定義の収集種別をプロトタイプの名前でも受け付けない', () => {
+  assert.throws(
+    () => createRun(plan(), { kind: '__proto__' }),
+    /不明な収集種別/,
+  );
+});
+
+function fakeGate(bodies, state = {}) {
+  let now = Date.parse('2026-11-18T00:00:00Z');
+  const requests = [];
+  const gate = new HttpGate({
+    state,
+    now: () => now,
+    random: () => 0,
+    sleep: async (ms) => {
+      now += ms;
+    },
+    save: async () => {},
+    request: async (url) => {
+      requests.push(url);
+      if (url.endsWith('/robots.txt'))
+        return new Response('User-agent:*\nDisallow:');
+
+      assert.equal(new URL(url).searchParams.get('ky'), '1');
+      assert.equal(new URL(url).searchParams.has('wy'), false);
+      assert.ok(bodies.length, `予定外の要求: ${url}`);
+
+      const body = bodies.shift();
+
+      return body instanceof Response ? body : new Response(body);
+    },
+  });
+
+  return { gate, requests };
+}
+
+test('漢字の複数ページと0件を専用runで完了し、基準辞書を保って安定出力する', async (t) => {
+  const directory = await temporaryDirectory(t);
+  const run = runFor(['あ', 'ゔ']);
+
+  run.base = {
+    runId: 'verified-seed',
+    sha256: '既存原本のハッシュ',
+    dictionaryKeys: 1,
+  };
+  run.baseRecords = [{ character: '螺', path: '/kanji/0007015300' }];
+
+  const { gate, requests } = fakeGate([
+    kanjiSearchFixture({
+      total: 3,
+      last: 2,
+      rows: kanjiRow() + kanjiRow('阿', '0000002900'),
+    }),
+    kanjiSearchFixture({ prefix: 'ゔ', total: 0 }),
+    kanjiSearchFixture({
+      total: 3,
+      page: 2,
+      last: 2,
+      rows: kanjiRow('<img alt="亞">', '0000000100'),
+    }),
+  ]);
+  const report = await processRun(run, path.join(directory, 'run'), gate);
+
+  assert.equal(report.complete, true);
+  assert.equal(report.unresolved, 1);
+  assert.deepEqual(
+    report.prefixes.map(({ rows, uniqueURLs, total }) => [
+      rows,
+      uniqueURLs,
+      total,
+    ]),
+    [
+      [3, 3, 3],
+      [0, 0, 0],
+    ],
+  );
+  assert.equal(requests.length, 4);
+
+  const resumed = await readJSON(path.join(directory, 'run/run.json'));
+
+  await processRun(resumed, path.join(directory, 'run'), null);
+  await processRun(resumed, path.join(directory, 'run'), null, {
+    reparse: true,
+  });
+
+  const exported = await exportRun(resumed, path.join(directory, 'data'));
+  const dictionary = await readJSON(
+    path.join(exported.directory, 'dictionary.json'),
+  );
+  const body = await fs.readFile(
+    path.join(exported.directory, 'dictionary.json'),
+  );
+
+  assert.deepEqual(dictionary, {
+    schemaVersion: 1,
+    entries: {
+      亜: [{ path: '/kanji/0000000500' }],
+      螺: [{ path: '/kanji/0007015300' }],
+      阿: [{ path: '/kanji/0000002900' }],
+    },
+  });
+  assert.equal(exported.sha256, hash(body));
+  assert.equal(exported.base.runId, 'verified-seed');
+  assert.deepEqual(exported.coverage.pending, ['image-glyph: 1行']);
+  assert.ok(exported.coverage.missing.includes('指定外の読み接頭辞'));
+  assert.equal(
+    (await readJSON(path.join(directory, 'data/current.json'))).sha256,
+    hash(body),
+  );
+});
+
+test('別の読み範囲に現れる同じ漢字URLは重複として統合する', async (t) => {
+  const directory = await temporaryDirectory(t);
+  const run = runFor(['あ', 'つ']);
+  const { gate } = fakeGate([
+    kanjiSearchFixture(),
+    kanjiSearchFixture({ prefix: 'つ' }),
+  ]);
+
+  const report = await processRun(run, directory, gate);
+
+  assert.equal(report.complete, true);
+  assert.equal(report.uniqueURLs, 1);
+  assert.deepEqual(report.conflicts, []);
+});
+
+test('漢字URLの別字矛盾は後続取得を止め、再開・再解析・部分出力でも保持する', async (t) => {
+  const directory = await temporaryDirectory(t);
+  const run = runFor(['あ', 'い', 'う']);
+  const { gate, requests } = fakeGate([
+    kanjiSearchFixture(),
+    kanjiSearchFixture({ prefix: 'い', rows: kanjiRow('異') }),
+  ]);
+
+  await assert.rejects(
+    processRun(run, path.join(directory, 'run'), gate),
+    /Conflicting item/,
+  );
+  assert.equal(requests.length, 3);
+
+  const saved = await readJSON(path.join(directory, 'run/run.json'));
+
+  assert.equal(saved.queue[1].state, 'failed');
+  assert.deepEqual(reportRun(saved).conflicts, ['/kanji/0000000500']);
+  await assert.rejects(
+    processRun(saved, path.join(directory, 'run'), null),
+    /Conflicting item/,
+  );
+  await assert.rejects(
+    processRun(saved, path.join(directory, 'run'), null, { reparse: true }),
+    /Conflicting item/,
+  );
+  await assert.rejects(
+    exportRun(saved, path.join(directory, 'data')),
+    /Incomplete run/,
+  );
+
+  const partial = await exportRun(saved, path.join(directory, 'data'), {
+    partial: true,
+  });
+
+  assert.deepEqual(
+    (await readJSON(path.join(partial.directory, 'dictionary.json'))).entries,
+    {},
+  );
+  assert.deepEqual(partial.conflicts, ['/kanji/0000000500']);
+  await assert.rejects(fs.access(path.join(directory, 'data/current.json')), {
+    code: 'ENOENT',
+  });
+});
+
+for (const [label, second, reason] of [
+  [
+    '件数変動',
+    kanjiSearchFixture({
+      total: 4,
+      last: 2,
+      page: 2,
+      rows: kanjiRow('阿', '0000002900'),
+    }),
+    /Result total changed/,
+  ],
+  ['反復ページ', kanjiSearchFixture({ total: 3, last: 3, page: 2 }), /反復/],
+  [
+    '不足した総行数',
+    kanjiSearchFixture({
+      total: 4,
+      last: 2,
+      page: 2,
+      rows: kanjiRow('阿', '0000002900'),
+    }),
+    /account for total/,
+  ],
+])
+  test(`漢字検索の${label}を検出して完成世代を出力しない`, async (t) => {
+    const directory = await temporaryDirectory(t);
+    const first =
+      label === '不足した総行数'
+        ? kanjiSearchFixture({
+            total: 4,
+            last: 2,
+            rows: kanjiRow() + kanjiRow('<img>', '0000000001'),
+          })
+        : kanjiSearchFixture({ total: 3, last: 3 });
+    const { gate, requests } = fakeGate([first, second]);
+
+    await assert.rejects(processRun(runFor(), directory, gate), reason);
+    assert.equal(requests.length, 3);
+    const saved = await readJSON(path.join(directory, 'run.json'));
+    assert.equal(saved.complete, false);
+    assert.equal(
+      reportRun(saved).prefixes[0].observedRows,
+      label === '不足した総行数' ? 3 : 2,
+    );
+  });
+
+test('基準辞書と検索結果の同じ文字の別URLを保持し、曖昧数を報告する', async (t) => {
+  const directory = await temporaryDirectory(t);
+  const run = runFor();
+
+  run.baseRecords = [{ character: '亜', path: '/kanji/0000000001' }];
+  await processRun(
+    run,
+    path.join(directory, 'run'),
+    fakeGate([kanjiSearchFixture()]).gate,
+  );
+  const result = await exportRun(run, path.join(directory, 'data'));
+
+  assert.deepEqual(
+    (await readJSON(path.join(result.directory, 'dictionary.json'))).entries,
+    {
+      亜: [{ path: '/kanji/0000000001' }, { path: '/kanji/0000000500' }],
+    },
+  );
+  assert.equal(result.ambiguousCharacters, 1);
+});
+
+test('基準辞書と検索結果の同一URLの別字も部分出力から除外する', async (t) => {
+  const directory = await temporaryDirectory(t);
+  const run = runFor();
+
+  run.baseRecords = [{ character: '異', path: '/kanji/0000000500' }];
+  await assert.rejects(
+    processRun(
+      run,
+      path.join(directory, 'run'),
+      fakeGate([kanjiSearchFixture()]).gate,
+    ),
+    /Conflicting item/,
+  );
+  const result = await exportRun(run, path.join(directory, 'data'), {
+    partial: true,
+  });
+
+  assert.deepEqual(
+    (await readJSON(path.join(result.directory, 'dictionary.json'))).entries,
+    {},
+  );
+});
+
+for (const [label, overrides, reason] of [
+  ['失敗HTTP状態', { status: 503 }, /保存応答条件/],
+  [
+    '別の検索条件',
+    { url: 'https://www.kanjipedia.jp/search?k=あ&wy=1&sk=leftHand' },
+    /ページ条件/,
+  ],
+])
+  test(`漢字の保存応答が${label}なら再取得せず拒否する`, async (t) => {
+    const directory = await temporaryDirectory(t);
+    const html = kanjiSearchFixture();
+
+    await writeJSON(path.join(directory, '3042-1.response.json'), {
+      body: html,
+      bodyHash: hash(html),
+      status: 200,
+      url: 'https://www.kanjipedia.jp/search?k=あ&ky=1&sk=leftHand',
+      fetchedAt: '2026-11-18T00:00:00Z',
+      ...overrides,
+    });
+    await assert.rejects(processRun(runFor(), directory, null), reason);
+    assert.equal(
+      (await readJSON(path.join(directory, 'run.json'))).queue[0].state,
+      'failed',
+    );
+  });
+
+for (const boundary of ['HTML保存', '完了状態保存'])
+  for (const failures of [0, 2]) {
+    test(`漢字の${failures + 1}試行目の${boundary}失敗後も成功応答を再取得せず復元する`, async (t) => {
+      const directory = await temporaryDirectory(t);
+      const run = runFor();
+      const { gate, requests } = fakeGate([
+        ...Array.from(
+          { length: failures },
+          () => new Response('失敗', { status: 503 }),
+        ),
+        kanjiSearchFixture(),
+      ]);
+      const rename = fs.rename.bind(fs);
+      let injected = false;
+
+      fs.rename = async (from, to) => {
+        const fail =
+          boundary === 'HTML保存'
+            ? to.endsWith('3042-1.html')
+            : to.endsWith('run.json') && run.queue[0].state === 'done';
+
+        if (!injected && fail) {
+          injected = true;
+          throw Object.assign(new Error('漢字保存境界の障害'), { code: 'EIO' });
+        }
+
+        return rename(from, to);
+      };
+      try {
+        await assert.rejects(processRun(run, directory, gate), /漢字保存境界/);
+      } finally {
+        fs.rename = rename;
+      }
+
+      assert.equal(injected, true);
+      const saved = await readJSON(path.join(directory, 'run.json'));
+      const envelope = await readJSON(
+        path.join(directory, '3042-1.response.json'),
+      );
+
+      assert.equal(saved.queue[0].attempts, failures + 1);
+      assert.equal(hash(envelope.body), envelope.bodyHash);
+      assert.equal((await processRun(saved, directory, null)).complete, true);
+      assert.equal(requests.length, failures + 2);
+      assert.equal(saved.queue[0].parsed.records[0].character, '亜');
+    });
+  }
+
+for (const status of [403, 429])
+  test(`漢字収集でも${status}の後続要求を送らず共有停止状態を維持する`, async (t) => {
+    const directory = await temporaryDirectory(t);
+    const { gate, requests } = fakeGate([new Response('拒否', { status })]);
+    const run = runFor(['あ', 'い']);
+
+    await assert.rejects(
+      processRun(run, directory, gate),
+      status === 429 ? /429/ : /Access blocked/,
+    );
+    assert.equal(requests.length, 2);
+    const saved = await readJSON(path.join(directory, 'run.json'));
+    assert.equal(saved.queue[0].state, 'failed');
+    assert.equal(saved.queue[0].status, status);
+    const failure = await readJSON(
+      path.join(directory, saved.queue[0].failureFile),
+    );
+    assert.equal(failure.body, '拒否');
+    assert.equal(failure.bodyHash, hash('拒否'));
+    assert.equal(saved.queue[1].state, 'pending');
+    if (status === 429) assert.ok(gate.state.cooldownUntil > 0);
+  });
+
+test('漢字収集の共有日次上限を再開してもリセットしない', async (t) => {
+  const directory = await temporaryDirectory(t);
+  const state = { day: '2026-11-18', count: 499, dailyLimit: 500 };
+  const { gate, requests } = fakeGate([], state);
+  const run = runFor();
+
+  await assert.rejects(processRun(run, directory, gate), /daily limit/);
+  assert.equal(state.count, 500);
+  assert.equal(requests.length, 1);
+  const resumed = fakeGate([], state);
+  await assert.rejects(
+    processRun(
+      await readJSON(path.join(directory, 'run.json')),
+      directory,
+      resumed.gate,
+    ),
+    /daily limit/,
+  );
+  assert.deepEqual(resumed.requests, []);
+});

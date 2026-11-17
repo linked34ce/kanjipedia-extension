@@ -28,7 +28,17 @@ test('生成JSで特殊文字列とプロトタイプ名のキーを安全に復
   await writeJSON(path.join(directory, 'manifest.json'), { sha256: bodyHash });
 
   const output = path.join(directory, 'extension');
-  const result = await buildExtension({ input, output });
+  const kanjiInput = path.join(directory, 'kanji/dictionary.json');
+
+  await writeJSON(kanjiInput, {
+    schemaVersion: 1,
+    entries: {
+      旋: [{ path: '/kanji/0004072600' }],
+      螺: [{ path: '/kanji/0007015300' }],
+    },
+  });
+
+  const result = await buildExtension({ input, kanjiInput, output });
 
   assert.equal(result.sha256, bodyHash);
 

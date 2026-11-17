@@ -27,7 +27,7 @@ const variants = new Map([
     `${origin}/kotoba/0000000001`,
     {
       markup:
-        '〈螺旋〉・螺に旋る 螺󠄀𠮷﨑葛󠄀<sup>▲</sup><a href="/existing">旋</a>',
+        '〈螺旋〉・螺に旋る 螺󠄀𠮷󠄀﨑󠄀葛󠄀<sup>▲</sup><a href="/existing">旋</a>',
       links: [expected[0], expected[1], expected[0], expected[1]],
     },
   ],
@@ -39,7 +39,7 @@ const variants = new Map([
     `${origin}/kotoba/0000000003`,
     { markup: '螺<ruby>旋<rt>せん</rt></ruby>', links: [] },
   ],
-  [`${origin}/kotoba/0000000004`, { markup: '白未々𠮷﨑葛󠄀', links: [] }],
+  [`${origin}/kotoba/0000000004`, { markup: '白󠄀未󠄀々𠮷󠄀﨑󠄀葛󠄀', links: [] }],
   [`${origin}/kotoba/invalid`, { markup: '螺旋', links: [] }],
 ]);
 

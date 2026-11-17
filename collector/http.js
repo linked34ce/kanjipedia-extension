@@ -268,14 +268,17 @@ export class HttpGate {
         await this.save(this.state);
         await this.recordResponse(result);
 
+        const stop = (reason) =>
+          Object.assign(new Stop(reason), { response: result });
+
         if (result.status === 429)
-          throw new Stop('HTTP 429: persisted global cooldown');
+          throw stop('HTTP 429: persisted global cooldown');
 
         if ([401, 403].includes(result.status) || blockedBody(body ?? ''))
-          throw new Stop(`Access blocked: HTTP ${result.status}`);
+          throw stop(`Access blocked: HTTP ${result.status}`);
 
         if ((this.state.consecutiveFailures ?? 0) >= 3)
-          throw new Stop('Three consecutive HTTP failures');
+          throw stop('Three consecutive HTTP failures');
 
         if (failure) {
           const error = new Error(`Network/timeout: ${failure.message}`);
@@ -314,7 +317,7 @@ export class HttpGate {
           return result;
 
         if (result.status !== 200 || !body.trim())
-          throw new Stop(`Unexpected/empty response: HTTP ${result.status}`);
+          throw stop(`Unexpected/empty response: HTTP ${result.status}`);
 
         return result;
       }
