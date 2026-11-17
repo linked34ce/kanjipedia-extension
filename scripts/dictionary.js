@@ -46,12 +46,19 @@ export async function validateDictionary(dictionary, { kanji = false } = {}) {
 export async function loadDictionary(input, options) {
   const body = await fs.readFile(input, 'utf8');
   const dictionary = await validateDictionary(JSON.parse(body), options);
+  const absent = Symbol('manifest未提供');
   const manifest = await readJSON(
     path.join(path.dirname(input), 'manifest.json'),
-    null,
+    absent,
   );
 
-  if (manifest && manifest.sha256 !== hash(body))
+  if (
+    manifest !== absent &&
+    (!manifest ||
+      typeof manifest !== 'object' ||
+      Array.isArray(manifest) ||
+      manifest.sha256 !== hash(body))
+  )
     throw new Error('Dictionary manifest hash mismatch');
 
   return { body, dictionary };

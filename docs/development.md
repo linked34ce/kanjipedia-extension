@@ -2,13 +2,17 @@
 
 拡張の開発、事前調査、データ収集・更新、ビルド、検証に関する手順です。拡張の導入・仕様・使い方は [README](../README.md) を参照してください。
 
-調査の観測結果と利用条件の確認状況は [サイト確認記録](site-status.md)、実装・テスト結果と収集範囲は [実装・受入検証](verification.md) に記録しています。下つきリンク補完は実装済みで、87検索範囲の全468ページを収集済みです。解析保留5,513行は対応表から除外しています。言葉の大見出しから漢字一字ずつリンクする追加機能はSkillによる計画のみで、未実装です。公開方針は下記のとおり、ユーザーの判断に基づいてGitHubのみを対象にしています。
+調査の観測結果と利用条件の確認状況は [サイト確認記録](site-status.md)、実装・テスト結果と収集範囲は [実装・受入検証](verification.md) に記録しています。下つきリンク補完は実装済みで、87検索範囲の全468ページを収集済みです。解析保留5,513行は対応表から除外しています。言葉の大見出しから漢字一字ずつリンクする機能も実装済みで、現在は螺・旋の2字に部分対応しています。全収録漢字の汎用収集は未実装です。公開方針は下記のとおり、ユーザーの判断に基づいてGitHubのみを対象にしています。
 
 GitHub向けの対応表は `data/published/`、その対応表から生成した読み込み用ファイルは `extension/data.js` と `extension/content.js` に保存し、Git管理します。取得HTML、HTTP証跡、収集キュー、ローカルの収集世代はGit対象外です。新しいチェックアウトからも追加収集なしで拡張を読み込めます。実サイト上でのChrome手動確認は未実施です。
+
+漢字対応表の公開スナップショットは独立した`data/kanji/published/`、生成物は`extension/kanji-data.js`と`extension/kotoba.js`です。MV3は漢字ページで下つき用、言葉ページで漢字見出し用のデータJS・処理JSだけを読み込みます。共通CSS以外をページ間で初期化しません。追加権限・通信・service workerはありません。
 
 ## 環境とオフライン検証
 
 Node.js 24系LTSとnpmを使用します。依存バージョンは `package.json` と `package-lock.json` で固定しています。
+
+以下のコマンドは[一時ファイルの運用](#一時ファイルの運用)に従い、事前確認後に子PowerShell内で`TEMP`・`TMP`・`TMPDIR`を絶対パスの`.local/tmp/`へ指定して実行してください。終了すると親の環境変数は変わりません。npmの一時コンパイルキャッシュを抑止する場合は同じ子プロセスで`NODE_DISABLE_COMPILE_CACHE=1`を指定します。既存のブラウザを再利用できる場合は再インストール不要です。
 
 ```powershell
 npm ci
@@ -20,6 +24,8 @@ npm run test:browser
 ```
 
 テスト自体は外部サイトへアクセスしません。ブラウザのインストールは初回のみダウンロードが必要です。ブラウザテストは合成データを一時フォルダーにビルドして本物のMV3拡張として読み込み、通信を遮断したページで比較します。結果と比較画像は `artifacts/` に出力します。普段のChromeプロファイルは使用しません。
+
+`npm run test:browser`は下つきと言葉大見出しの両方を検証します。`node tests/browser-kotoba.js --evidence`は少数調査で保存した螺旋HTML・4つのCSSをハッシュ検証して再利用します。サイトのスクリプトを除き、外部通信を遮断した状態で検証するため、実サイトでの手動確認とは区別します。`--extension DIR`でビルド済みの配布フォルダーも検証できます。
 
 期待値の独立性、異常系・保存障害の確認方法、対象別の検証範囲は [テストの方針と全体点検](testing.md) を参照してください。ブラウザ試験は受入例の期待リンクを固定しています。別の受入例では `node tests/browser.js --input FILE --html HTML_FILE --expected EXPECTED_JSON` として、仕様や確認済み資料から用意した `{ text, href }` の配列を渡します。一時フォルダーとブラウザプロファイルは終了時に削除します。
 
@@ -161,6 +167,29 @@ node tests/browser.js --input data/published/dictionary.json --html .local/accep
 公開用ファイルに取得HTMLや収集キューを混入させないでください。今後も機能・修正・データ更新などの適切な作業単位で検証してコミットします。
 
 ## GitHub向けの公開データと配布
+
+### 言葉見出し用の漢字対応表
+
+少数調査は既存の共有ゲート・ロック・日次枠を使います。次の調査グループは保存済み応答を再利用し、`--refresh`を明示した場合のみ再取得します。`kotoba-kanji`は螺旋と螺・旋の完全一致検索、`kanji-articles`は照合済みの両漢字本文、`kotoba-style`は螺旋から参照されるreset・common・pages・spの4つのCSSです。
+
+```powershell
+node collector/cli.js survey --group kotoba-kanji
+node collector/cli.js survey --group kanji-articles
+node collector/cli.js survey --group kotoba-style
+node collector/cli.js export-kanji-seed
+```
+
+`export-kanji-seed`は追加HTTPなしで検索条件・文字・URL・記事・先頭リンクと各本文ハッシュを照合し、原表示と出典を`.local/kanji-runs/RUN_ID/records.json`、部分原本を`data/kanji/partial/RUN_ID/`へ保存します。既存の言葉runと`data/current.json`は変更しません。全収録漢字のキューや完成世代参照はまだありません。確認済みの単一結果構造以外は採用せず、不足・解析保留をmanifestに残します。
+
+```powershell
+node scripts/package-data.js --input data/published/dictionary.json --kanji-input data/kanji/partial/RUN_ID/dictionary.json
+node collector/cli.js validate --kanji-input data/kanji/published/dictionary.json
+npm run build
+```
+
+ビルドとvalidateは両辞書を独立したスキーマ・ハッシュで検証します。合成fixtureでは`build --input FILE --kanji-input FILE`で両入力を指定できます。公開パッケージでは両方のmanifestが必須で、不正な辞書・ハッシュ・漢字収集範囲では既存の公開物を書き換えません。漢字JSONは互換漢字・IVSを正規化せず、同じ文字の別URLは候補配列で保持し、同一URLの未説明の別字は拒否します。
+
+### 下つき用の言葉辞書
 
 2026-11-15のユーザー判断に基づき、言葉の表記・読み・URLの対応表を公開対象にします。配布先はGitHubのみとし、Chromeウェブストアへの公開・申請は行いません。説明本文、画像、取得HTML、HTTPヘッダー、認証情報、キューは配布しません。調査で確認したサイトの記載とプロジェクトとしての公開判断は、[サイト確認記録](site-status.md)に分けて記録しています。
 

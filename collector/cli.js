@@ -22,6 +22,7 @@ import {
 import { PREFIXES } from './prefixes.js';
 import { searchURL, extractSearch, searchPage } from './extract.js';
 import { reviewVariants } from './review.js';
+import { kanjiSearchURL, exportKanjiSeed } from './kanji-seed.js';
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -35,6 +36,7 @@ const { positionals, values } = parseArgs({
     'max-requests': { type: 'string' },
     group: { type: 'string' },
     input: { type: 'string' },
+    'kanji-input': { type: 'string' },
     'seed-page': { type: 'string' },
     'from-survey': { type: 'boolean' },
     path: { type: 'string' },
@@ -60,7 +62,7 @@ process.on('SIGINT', () => {
 try {
   if (command === 'help') {
     console.log(
-      'survey [--group terms|search|kana|article|target] [--refresh] [--max-requests 10]\ncollect [--prefixes あ,か] [--full] [--from-survey] [--seed-page 2] [--max-requests 10]\nresume --run ID [--max-requests 10]\nreparse --run ID (offline)\nreport --run ID\nexport --run ID [--partial]\nbuild [--input FILE]\nvalidate [--input FILE]\nreview-variants --path /kotoba/0005614200 --variants 白亜,白堊 (offline)\nreset-failures (preserves cooldown and daily budget)',
+      'survey [--group terms|search|kana|article|target|kotoba-kanji|kanji-articles|kotoba-style] [--refresh] [--max-requests 10]\ncollect [--prefixes あ,か] [--full] [--from-survey] [--seed-page 2] [--max-requests 10]\nresume --run ID [--max-requests 10]\nreparse --run ID (offline)\nreport --run ID\nexport --run ID [--partial]\nexport-kanji-seed (offline; verified partial data)\nbuild [--input FILE] [--kanji-input FILE]\nvalidate [--input FILE] [--kanji-input FILE]\nreview-variants --path /kotoba/0005614200 --variants 白亜,白堊 (offline)\nreset-failures (preserves cooldown and daily budget)',
     );
   } else if (command === 'build' || command === 'validate') {
     let input = values.input;
@@ -84,8 +86,17 @@ try {
 
     print(
       command === 'build'
-        ? await buildExtension({ input })
-        : { valid: Boolean(await loadDictionary(input)) },
+        ? await buildExtension({ input, kanjiInput: values['kanji-input'] })
+        : {
+            valid: Boolean(await loadDictionary(input)),
+            kanjiValid: Boolean(
+              await loadDictionary(
+                values['kanji-input'] ??
+                  path.join(root, 'data/kanji/published/dictionary.json'),
+                { kanji: true },
+              ),
+            ),
+          },
     );
   } else if (command === 'report') {
     print(
@@ -133,6 +144,17 @@ try {
           'https://www.kanjipedia.jp/kotoba/0005614200',
         ],
         target: [searchURL('はくあ')],
+        'kotoba-kanji': [
+          'https://www.kanjipedia.jp/kotoba/0007016000',
+          ...['螺', '旋'].map(kanjiSearchURL),
+        ],
+        'kanji-articles': [
+          'https://www.kanjipedia.jp/kanji/0007015300',
+          'https://www.kanjipedia.jp/kanji/0004072600',
+        ],
+        'kotoba-style': ['reset', 'common', 'pages', 'sp'].map(
+          (name) => `https://www.kanjipedia.jp/common/css/${name}.css`,
+        ),
       };
       const urls = groups[values.group ?? 'terms'];
 
@@ -142,7 +164,12 @@ try {
       const describe = async (evidence) => {
         const url = new URL(evidence.url);
 
-        if (url.pathname !== '/search' || evidence.status !== 200) return;
+        if (
+          url.pathname !== '/search' ||
+          url.searchParams.get('wy') !== '1' ||
+          evidence.status !== 200
+        )
+          return;
 
         const html = await fs.readFile(
           path.join(local, 'survey', evidence.bodyFile),
@@ -225,6 +252,13 @@ try {
         print(evidence);
         await describe(evidence);
       }
+    } else if (command === 'export-kanji-seed') {
+      print(
+        await exportKanjiSeed({
+          local,
+          dataDirectory: path.join(root, 'data/kanji'),
+        }),
+      );
     } else if (command === 'review-variants') {
       const review = await reviewVariants(
         path.join(local, 'survey'),

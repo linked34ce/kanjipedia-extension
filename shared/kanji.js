@@ -2,12 +2,14 @@ export const KANJI_PARSER_VERSION = '1.0.0';
 
 // 互換漢字・補助平面・異体字セレクターを正規化せずに照合する。
 export function isKanjiGrapheme(value) {
-  return (
-    typeof value === 'string' &&
-    /^(?:\p{Unified_Ideograph}|[\uF900-\uFAFF\u{2F800}-\u{2FA1F}])[\uFE00-\uFE0F\u{E0100}-\u{E01EF}]?$/u.test(
+  if (typeof value !== 'string') return false;
+
+  const match =
+    /^(?:\p{Unified_Ideograph}|(?=\p{Script=Han})[\uF900-\uFAFF\u{2F800}-\u{2FA1F}])[\uFE00-\uFE0F\u{E0100}-\u{E01EF}]?$/u.exec(
       value,
-    )
-  );
+    );
+
+  return match?.[0] === value;
 }
 
 export function safeKanjiPath(value) {
@@ -17,7 +19,7 @@ export function safeKanjiPath(value) {
     value,
   );
 
-  return match?.[1] ?? null;
+  return match?.[0] === value ? match[1] : null;
 }
 
 export function chooseKanjiCandidate(dictionary, character) {

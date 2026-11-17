@@ -1,5 +1,6 @@
 /* サイトの書体と余白を保ち、下つきのリンクだけを強調する。 */
-p[data-kanjipedia-shitatsuki='1'] > a[href] {
+p[data-kanjipedia-shitatsuki='1'] > a[href],
+#kotobaArea > p > a[data-kanjipedia-kanji='1'] {
   background-color: #d6e9fa;
   border-radius: 2px;
   text-decoration-line: underline;
@@ -10,11 +11,22 @@ p[data-kanjipedia-shitatsuki='1'] > a[href] {
 }
 
 p[data-kanjipedia-shitatsuki='1'] > a[href]:hover,
-p[data-kanjipedia-shitatsuki='1'] > a[href]:focus-visible {
+p[data-kanjipedia-shitatsuki='1'] > a[href]:focus-visible,
+#kotobaArea > p > a[data-kanjipedia-kanji='1']:hover,
+#kotobaArea > p > a[data-kanjipedia-kanji='1']:focus-visible {
   background-color: #bedaf3;
 }
 
-p[data-kanjipedia-shitatsuki='1'] > a[href]:focus-visible {
+p[data-kanjipedia-shitatsuki='1'] > a[href]:focus-visible,
+#kotobaArea > p > a[data-kanjipedia-kanji='1']:focus-visible {
   outline: 2px solid #4e7ca6;
   outline-offset: 2px;
+}
+
+/* 大見出しの字形・行高・文字色を親から引き継ぐ。字間の余白は加えない。 */
+#kotobaArea > p > a[data-kanjipedia-kanji='1'] {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  vertical-align: baseline;
 }

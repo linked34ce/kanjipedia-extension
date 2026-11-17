@@ -3,7 +3,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { buildExtension } from './build.js';
-import { root, validateDictionary } from './dictionary.js';
+import { root, validateDictionary, loadDictionary } from './dictionary.js';
 import { atomicWrite, hash, readJSON, writeJSON } from '../collector/store.js';
 
 // 生の証跡を配布に混入させないよう、対応表と収集範囲の要約だけを出力する。
@@ -11,6 +11,8 @@ export async function packageData(
   input,
   {
     directory = path.join(root, 'data/published'),
+    kanjiInput = path.join(root, 'data/kanji/published/dictionary.json'),
+    kanjiDirectory = path.join(root, 'data/kanji/published'),
     extensionOutput = path.join(root, 'extension'),
   } = {},
 ) {
@@ -22,6 +24,51 @@ export async function packageData(
 
   if (source.sha256 !== hash(body))
     throw new Error('Source manifest hash mismatch');
+
+  const kanji = await loadDictionary(kanjiInput, { kanji: true });
+  const kanjiSource = await readJSON(
+    path.join(path.dirname(kanjiInput), 'manifest.json'),
+  );
+
+  if (kanjiSource.sha256 !== hash(kanji.body))
+    throw new Error('Kanji manifest hash mismatch');
+
+  const coverage = kanjiSource.coverage;
+
+  if (
+    !coverage ||
+    !['characters', 'missing', 'pending'].every(
+      (key) =>
+        Array.isArray(coverage[key]) &&
+        coverage[key].every((value) => typeof value === 'string'),
+    )
+  )
+    throw new Error('漢字manifestの収集範囲が不正です');
+
+  const kanjiManifest = {
+    schemaVersion: kanji.dictionary.schemaVersion,
+    parserVersion: kanjiSource.parserVersion,
+    runId: kanjiSource.runId,
+    startedAt: kanjiSource.startedAt,
+    finishedAt: kanjiSource.finishedAt,
+    complete: kanjiSource.complete === true,
+    records: kanjiSource.records,
+    uniqueURLs: kanjiSource.uniqueURLs,
+    unresolved: kanjiSource.unresolved,
+    conflicts: kanjiSource.conflicts,
+    coverage: {
+      kind: coverage.kind,
+      searchType: coverage.searchType,
+      condition: coverage.condition,
+      characters: coverage.characters,
+      missing: coverage.missing,
+      pending: coverage.pending,
+    },
+    dictionaryKeys: Object.keys(kanji.dictionary.entries).length,
+    sha256: hash(kanji.body),
+    source: 'https://www.kanjipedia.jp',
+    redistribution: 'github-only-user-approved',
+  };
 
   const manifest = {
     schemaVersion: dictionary.schemaVersion,
@@ -44,13 +91,17 @@ export async function packageData(
 
   await atomicWrite(path.join(directory, 'dictionary.json'), body);
   await writeJSON(path.join(directory, 'manifest.json'), manifest);
+  await atomicWrite(path.join(kanjiDirectory, 'dictionary.json'), kanji.body);
+  await writeJSON(path.join(kanjiDirectory, 'manifest.json'), kanjiManifest);
 
   return {
     ...(await buildExtension({
       input: path.join(directory, 'dictionary.json'),
+      kanjiInput: path.join(kanjiDirectory, 'dictionary.json'),
       output: extensionOutput,
     })),
     complete: manifest.complete,
+    kanjiComplete: kanjiManifest.complete,
     directory,
   };
 }
@@ -60,14 +111,22 @@ if (
   path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   try {
-    const { values } = parseArgs({ options: { input: { type: 'string' } } });
+    const { values } = parseArgs({
+      options: { input: { type: 'string' }, 'kanji-input': { type: 'string' } },
+    });
 
     if (!values.input)
       throw new Error(
         'Usage: node scripts/package-data.js --input DICTIONARY_JSON',
       );
 
-    console.log(JSON.stringify(await packageData(values.input), null, 2));
+    console.log(
+      JSON.stringify(
+        await packageData(values.input, { kanjiInput: values['kanji-input'] }),
+        null,
+        2,
+      ),
+    );
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;

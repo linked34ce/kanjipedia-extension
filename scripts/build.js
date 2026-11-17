@@ -9,9 +9,24 @@ export { root, validateDictionary } from './dictionary.js';
 
 export async function buildExtension({
   input = path.join(root, 'data/published/dictionary.json'),
+  kanjiInput = path.join(root, 'data/kanji/published/dictionary.json'),
   output = path.join(root, 'extension'),
 } = {}) {
   const { body, dictionary } = await loadDictionary(input);
+  const kanji = await loadDictionary(kanjiInput, { kanji: true });
+
+  // 両辞書とバンドルを検証・生成してから既存の配布物へ書き込む。
+  const bundles = await Promise.all(
+    ['source.js', 'kotoba-source.js'].map((file) =>
+      build({
+        entryPoints: [path.join(root, 'extension', file)],
+        bundle: true,
+        format: 'iife',
+        target: 'chrome120',
+        write: false,
+      }),
+    ),
+  );
 
   await fs.mkdir(output, { recursive: true });
 
@@ -23,27 +38,38 @@ export async function buildExtension({
       );
   }
 
-  const serialized = JSON.stringify(JSON.stringify(dictionary))
-    .replace(/</g, '\\u003c')
-    .replace(/\u2028/g, '\\u2028')
-    .replace(/\u2029/g, '\\u2029');
+  const serialize = (value) =>
+    JSON.stringify(JSON.stringify(value))
+      .replace(/</g, '\\u003c')
+      .replace(/\u2028/g, '\\u2028')
+      .replace(/\u2029/g, '\\u2029');
 
   await atomicWrite(
     path.join(output, 'data.js'),
-    `globalThis.__KANJIPEDIA_DATA__ = JSON.parse(${serialized});\n`,
+    `globalThis.__KANJIPEDIA_DATA__ = JSON.parse(${serialize(dictionary)});\n`,
   );
-  await build({
-    entryPoints: [path.join(root, 'extension/source.js')],
-    bundle: true,
-    format: 'iife',
-    target: 'chrome120',
-    outfile: path.join(output, 'content.js'),
-  });
+  await atomicWrite(
+    path.join(output, 'kanji-data.js'),
+    `globalThis.__KANJIPEDIA_KANJI_DATA__ = JSON.parse(${serialize(kanji.dictionary)});\n`,
+  );
+  await atomicWrite(
+    path.join(output, 'content.js'),
+    bundles[0].outputFiles[0].text,
+  );
+  await atomicWrite(
+    path.join(output, 'kotoba.js'),
+    bundles[1].outputFiles[0].text,
+  );
 
   return {
     bytes: Buffer.byteLength(body),
     sha256: hash(body),
     keys: Object.keys(dictionary.entries).length,
+    kanji: {
+      bytes: Buffer.byteLength(kanji.body),
+      sha256: hash(kanji.body),
+      keys: Object.keys(kanji.dictionary.entries).length,
+    },
   };
 }
 

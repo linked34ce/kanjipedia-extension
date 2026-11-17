@@ -60,7 +60,80 @@ test('生成JSで特殊文字列とプロトタイプ名のキーを安全に復
   ]);
   assert.equal(manifest.content_scripts[0].all_frames, false);
   assert.equal(manifest.content_scripts[0].run_at, 'document_idle');
+  assert.deepEqual(manifest.content_scripts[1], {
+    matches: ['https://www.kanjipedia.jp/kotoba/*'],
+    js: ['kanji-data.js', 'kotoba.js'],
+    css: ['content.css'],
+    all_frames: false,
+    run_at: 'document_idle',
+  });
+
+  const kanjiContext = vm.createContext({});
+
+  vm.runInContext(
+    await fs.readFile(path.join(output, 'kanji-data.js'), 'utf8'),
+    kanjiContext,
+  );
+  assert.equal(kanjiContext.__KANJIPEDIA_DATA__, undefined);
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(kanjiContext.__KANJIPEDIA_KANJI_DATA__)),
+    {
+      schemaVersion: 1,
+      entries: {
+        旋: [{ path: '/kanji/0004072600' }],
+        螺: [{ path: '/kanji/0007015300' }],
+      },
+    },
+  );
 });
+
+for (const [label, dictionary, manifestHash, reason] of [
+  [
+    '漢字ハッシュの不一致',
+    { schemaVersion: 1, entries: {} },
+    'wrong',
+    /hash mismatch/,
+  ],
+  [
+    '漢字URLの不正',
+    { schemaVersion: 1, entries: { 螺: [{ path: '/kotoba/0007015300' }] } },
+    null,
+    /schema/,
+  ],
+  [
+    '漢字キーの不正',
+    { schemaVersion: 1, entries: { 螺旋: [{ path: '/kanji/0007015300' }] } },
+    null,
+    /書記素/,
+  ],
+])
+  test(`${label}なら両機能の既存生成物を保持する`, async (t) => {
+    const directory = await temporaryDirectory(t);
+    const input = path.join(directory, 'word/dictionary.json');
+    const kanjiInput = path.join(directory, 'kanji/dictionary.json');
+    const output = path.join(directory, 'extension');
+
+    await writeJSON(input, { schemaVersion: 1, entries: {} });
+    await buildExtension({ input, output });
+
+    const files = await fs.readdir(output);
+    const before = await Promise.all(
+      files.map((file) => fs.readFile(path.join(output, file))),
+    );
+
+    await writeJSON(kanjiInput, dictionary);
+    await writeJSON(path.join(directory, 'kanji/manifest.json'), {
+      sha256: manifestHash ?? hash(await fs.readFile(kanjiInput)),
+    });
+    await assert.rejects(buildExtension({ input, kanjiInput, output }), reason);
+    assert.deepEqual(await fs.readdir(output), files);
+    assert.deepEqual(
+      await Promise.all(
+        files.map((file) => fs.readFile(path.join(output, file))),
+      ),
+      before,
+    );
+  });
 
 test('入力manifestのハッシュ不一致でビルドを拒否し、既存生成物を保持する', async (t) => {
   const directory = await temporaryDirectory(t);

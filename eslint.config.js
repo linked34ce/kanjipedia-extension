@@ -11,6 +11,8 @@ export default defineConfig([
     'playwright-report/**',
     'extension/content.js',
     'extension/data.js',
+    'extension/kanji-data.js',
+    'extension/kotoba.js',
   ]),
   js.configs.recommended,
   {
@@ -23,7 +25,7 @@ export default defineConfig([
     languageOptions: { globals: globals.node },
   },
   {
-    files: ['extension/source.js', 'tests/browser.js'],
+    files: ['extension/*source.js', 'tests/browser*.js'],
     languageOptions: { globals: globals.browser },
   },
   {

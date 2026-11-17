@@ -5,7 +5,10 @@
 package-lock.json
 extension/content.js
 extension/data.js
+extension/kanji-data.js
+extension/kotoba.js
 data/published/
+data/kanji/published/
 
 # ブラウザ用HTMLフィクスチャの空白を保持する。
 tests/fixtures/*.html

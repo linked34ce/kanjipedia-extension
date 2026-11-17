@@ -16,7 +16,12 @@
           "required": ["path"],
           "additionalProperties": false,
           "properties": {
-            "path": { "type": "string", "pattern": "^/kanji/[0-9]{10}$" }
+            "path": {
+              "type": "string",
+              "pattern": "^/kanji/[0-9]{10}$",
+              "minLength": 17,
+              "maxLength": 17
+            }
           }
         }
       }
