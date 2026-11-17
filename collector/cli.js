@@ -23,6 +23,11 @@ import { PREFIXES } from './prefixes.js';
 import { searchURL, extractSearch, searchPage } from './extract.js';
 import { reviewVariants } from './review.js';
 import { kanjiSearchURL, exportKanjiSeed } from './kanji-seed.js';
+import {
+  kanjiReadingURL,
+  kanjiReadingPage,
+  extractKanjiReading,
+} from './kanji-extract.js';
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -155,6 +160,13 @@ try {
         'kotoba-style': ['reset', 'common', 'pages', 'sp'].map(
           (name) => `https://www.kanjipedia.jp/common/css/${name}.css`,
         ),
+        'kanji-reading': [
+          kanjiReadingURL('あ'),
+          kanjiReadingURL('あ', 1, true),
+          kanjiReadingURL('ゔ'),
+          kanjiReadingURL('ら'),
+          kanjiReadingURL('あ', 2),
+        ],
       };
       const urls = groups[values.group ?? 'terms'];
 
@@ -166,7 +178,7 @@ try {
 
         if (
           url.pathname !== '/search' ||
-          url.searchParams.get('wy') !== '1' ||
+          (!url.searchParams.has('wy') && !url.searchParams.has('ky')) ||
           evidence.status !== 200
         )
           return;
@@ -180,9 +192,10 @@ try {
           throw new Error('Survey hash mismatch');
 
         const prefix = url.searchParams.get('k');
-        const parsed = extractSearch(html, {
+        const kanji = url.searchParams.get('ky') === '1';
+        const parsed = (kanji ? extractKanjiReading : extractSearch)(html, {
           prefix,
-          page: searchPage(url, prefix),
+          page: (kanji ? kanjiReadingPage : searchPage)(url, prefix),
         });
 
         print({
@@ -195,10 +208,14 @@ try {
         });
 
         if (
-          (values.group ?? 'terms') === 'search' &&
-          !urls.includes(searchURL(prefix, parsed.lastPage))
+          ['search', 'kanji-reading'].includes(values.group ?? 'terms') &&
+          !urls.includes(
+            (kanji ? kanjiReadingURL : searchURL)(prefix, parsed.lastPage),
+          )
         )
-          urls.push(searchURL(prefix, parsed.lastPage));
+          urls.push(
+            (kanji ? kanjiReadingURL : searchURL)(prefix, parsed.lastPage),
+          );
       };
 
       for (const url of urls) {
