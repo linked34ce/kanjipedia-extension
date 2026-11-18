@@ -24,10 +24,10 @@
   }
   function glyphImageKey(value) {
     if (typeof value !== "string") return null;
-    const match = /^(?:https:\/\/www\.kanjipedia\.jp)?\/common\/images\/kanji\/(?:16|60|120|180)\/(std_[A-Za-z0-9_]{1,64}\.png)$/.exec(
+    const match = /^(?:https:\/\/www\.kanjipedia\.jp)?\/common\/images\/kanji\/(16|60|120|180)\/((?:std_[A-Za-z0-9_]{1,64}|nw_[0-9]{4})\.png)$/.exec(
       value
     );
-    return match?.[0] === value ? match[1] : null;
+    return match?.[0] === value && (match[1] === "60" || match[2].startsWith("std_")) ? match[2] : null;
   }
   function uniquePath(candidates) {
     if (!Array.isArray(candidates) || candidates.some((item) => !safeKanjiPath(item?.path)))

@@ -100,6 +100,52 @@ test('画像の単一URLだけを選び、同じ識別子の複数URLと危険UR
   );
 });
 
+test('読み検索で確認したnw画像を不透明な識別子で保存し、元の画像をリンク化する', async (t) => {
+  const markup = '<img src="/common/images/kanji/60/nw_0002.png">';
+  const parsed = extractKanjiReading(
+    kanjiSearchFixture({ prefix: 'と', rows: kanjiRow(markup, '0001806600') }),
+    { prefix: 'と', page: 1 },
+  );
+  const data = stableKanjiDictionary(parsed.records);
+
+  assert.deepEqual(data, {
+    schemaVersion: 2,
+    entries: {},
+    images: { 'nw_0002.png': [{ path: '/kanji/0001806600' }] },
+  });
+  assert.deepEqual(parsed.diagnostics, []);
+  await validateDictionary(data, { kanji: true });
+
+  const document = imagePage(t, markup);
+  const original = document.querySelector('img');
+
+  assert.equal(linkKotobaDocument(document, data), 1);
+  assert.equal(
+    document.querySelector('a').href,
+    'https://www.kanjipedia.jp/kanji/0001806600',
+  );
+  assert.equal(document.querySelector('a').firstElementChild, original);
+});
+
+test('nw画像の未知サイズ・不正な番号・外部URL・クエリーは採用しない', () => {
+  assert.equal(
+    glyphImageKey(
+      'https://www.kanjipedia.jp/common/images/kanji/60/nw_0004.png',
+    ),
+    'nw_0004.png',
+  );
+
+  for (const source of [
+    '/common/images/kanji/120/nw_0002.png',
+    '/common/images/kanji/60/nw_002.png',
+    '/common/images/kanji/60/nw_00002.png',
+    '/common/images/kanji/60/nw_0002.png?x=1',
+    '/common/images/kanji/60/nw_0002.png\n',
+    'https://evil.test/common/images/kanji/60/nw_0002.png',
+  ])
+    assert.equal(glyphImageKey(source), null, source);
+});
+
 test('通常字と画像を別表で安定生成し、確認済みの同じURLの両表現を保持する', async () => {
   const records = [
     record,

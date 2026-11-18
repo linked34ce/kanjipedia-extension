@@ -6,7 +6,7 @@ import {
   glyphImageKey,
 } from '../shared/kanji.js';
 
-export const KANJI_READING_PARSER_VERSION = '1.2.0';
+export const KANJI_READING_PARSER_VERSION = '1.3.0';
 
 export function kanjiReadingURL(prefix, page = 1, explicitFirst = false) {
   if (
