@@ -29,6 +29,14 @@ const cases = [
   },
 ];
 
+if (!evidence)
+  cases.push({
+    path: '/kotoba/0000000006',
+    key: 'nw_0002.png',
+    target: '/kanji/0001806600',
+    suffix: '',
+  });
+
 function assertPixel(actual, expected) {
   // 乗算合成の描画で生じる1階調までの丸め差を許容する。
   assert.ok(
