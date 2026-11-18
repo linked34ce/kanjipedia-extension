@@ -69,6 +69,7 @@ export async function buildExtension({
       bytes: Buffer.byteLength(kanji.body),
       sha256: hash(kanji.body),
       keys: Object.keys(kanji.dictionary.entries).length,
+      imageKeys: Object.keys(kanji.dictionary.images ?? {}).length,
     },
   };
 }

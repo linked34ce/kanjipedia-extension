@@ -1,8 +1,12 @@
 import { ORIGIN } from '../shared/core.js';
 import { JSDOM } from 'jsdom';
-import { safeKanjiPath, isKanjiGrapheme } from '../shared/kanji.js';
+import {
+  safeKanjiPath,
+  isKanjiGrapheme,
+  glyphImageKey,
+} from '../shared/kanji.js';
 
-export const KANJI_READING_PARSER_VERSION = '1.0.0';
+export const KANJI_READING_PARSER_VERSION = '1.1.0';
 
 export function kanjiReadingURL(prefix, page = 1, explicitFirst = false) {
   if (
@@ -176,8 +180,28 @@ export function extractKanjiReading(html, { prefix, page, ...source }) {
 
       const rawDisplay = anchor.textContent;
       const character = rawDisplay.trim();
+      const image =
+        anchor.children.length === 1 &&
+        anchor.firstElementChild.tagName === 'IMG'
+          ? anchor.firstElementChild
+          : null;
+      const imageKey =
+        image &&
+        !character &&
+        !image.hasAttribute('srcset') &&
+        !image.hasAttribute('sizes')
+          ? glyphImageKey(image.getAttribute('src'))
+          : null;
 
-      if (anchor.children.length || !isKanjiGrapheme(character)) {
+      if (imageKey) {
+        records.push({
+          imageKey,
+          imagePath: image.getAttribute('src'),
+          path: itemPath,
+          rawDisplay,
+          source: { ...source, prefix, page },
+        });
+      } else if (anchor.children.length || !isKanjiGrapheme(character)) {
         diagnostics.push({
           path: itemPath,
           rawDisplay,

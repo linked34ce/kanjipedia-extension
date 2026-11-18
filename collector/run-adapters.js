@@ -6,7 +6,7 @@ import {
   KANJI_READING_PARSER_VERSION,
 } from './kanji-extract.js';
 import { stableDictionary, PARSER_VERSION } from '../shared/core.js';
-import { stableKanjiDictionary } from '../shared/kanji.js';
+import { stableKanjiDictionary, kanjiRecordIdentity } from '../shared/kanji.js';
 import { Stop } from './http.js';
 
 const adapters = {
@@ -28,7 +28,9 @@ const adapters = {
     url: kanjiReadingURL,
     page: kanjiReadingPage,
     dictionary: stableKanjiDictionary,
-    signature: (record) => record.character,
+    signature: (record) => kanjiRecordIdentity(record).key,
+    conflictKey: (record) =>
+      `${record.path}\0${kanjiRecordIdentity(record).kind}`,
     validation: { kanji: true },
   },
 };
@@ -85,9 +87,16 @@ export function kanjiManifestDetails(run, report, dictionary) {
           runId: run.base.runId,
           sha256: run.base.sha256,
           dictionaryKeys: run.base.dictionaryKeys,
+          ...(run.base.imageKeys === undefined
+            ? {}
+            : { imageKeys: run.base.imageKeys }),
         }
       : null,
     ambiguousCharacters: Object.values(dictionary.entries).filter(
+      (items) => items.length > 1,
+    ).length,
+    imageKeys: Object.keys(dictionary.images ?? {}).length,
+    ambiguousImages: Object.values(dictionary.images ?? {}).filter(
       (items) => items.length > 1,
     ).length,
     unresolvedPages: report.prefixes.reduce(

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv from 'ajv';
 import { hash, readJSON } from '../collector/store.js';
-import { isKanjiGrapheme } from '../shared/kanji.js';
+import { isKanjiGrapheme, isGlyphImageKey } from '../shared/kanji.js';
 
 export const root = fileURLToPath(new URL('../', import.meta.url));
 
@@ -40,6 +40,22 @@ export async function validateDictionary(dictionary, { kanji = false } = {}) {
     }
   }
 
+  if (kanji) {
+    const owners = new Map();
+
+    for (const [key, candidates] of Object.entries(dictionary.images ?? {})) {
+      if (!isGlyphImageKey(key))
+        throw new Error(`標準字体画像のキーが不正です: ${key}`);
+
+      for (const { path } of candidates) {
+        if (owners.has(path) && owners.get(path) !== key)
+          throw new Error(`漢字URLに異なる画像があります: ${path}`);
+
+        owners.set(path, key);
+      }
+    }
+  }
+
   return dictionary;
 }
 
@@ -60,6 +76,14 @@ export async function loadDictionary(input, options) {
       manifest.sha256 !== hash(body))
   )
     throw new Error('Dictionary manifest hash mismatch');
+
+  if (
+    options?.kanji &&
+    manifest !== absent &&
+    manifest.schemaVersion !== undefined &&
+    manifest.schemaVersion !== dictionary.schemaVersion
+  )
+    throw new Error('漢字manifestのスキーマバージョンが一致しません');
 
   return { body, dictionary };
 }

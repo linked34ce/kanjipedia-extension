@@ -359,6 +359,7 @@ try {
               runId: source.runId,
               sha256: source.sha256,
               dictionaryKeys: Object.keys(base.dictionary.entries).length,
+              imageKeys: Object.keys(base.dictionary.images ?? {}).length,
             };
             run.baseRecords = Object.entries(base.dictionary.entries).flatMap(
               ([character, candidates]) =>
@@ -368,6 +369,16 @@ try {
                   rawDisplay: character,
                   source: { kind: 'published-snapshot', ...run.base },
                 })),
+            );
+            run.baseRecords.push(
+              ...Object.entries(base.dictionary.images ?? {}).flatMap(
+                ([imageKey, candidates]) =>
+                  candidates.map(({ path }) => ({
+                    imageKey,
+                    path,
+                    source: { kind: 'published-snapshot', ...run.base },
+                  })),
+              ),
             );
           }
 

@@ -11,7 +11,8 @@ function kanjiCollectionSummary(source) {
   const result = {};
 
   if (
-    (source.schemaVersion !== undefined && source.schemaVersion !== 1) ||
+    (source.schemaVersion !== undefined &&
+      ![1, 2].includes(source.schemaVersion)) ||
     typeof source.parserVersion !== 'string' ||
     typeof source.runId !== 'string' ||
     typeof source.complete !== 'boolean' ||
@@ -129,9 +130,23 @@ function kanjiCollectionSummary(source) {
       sha256: source.base.sha256,
       dictionaryKeys: source.base.dictionaryKeys,
     };
+    if (source.base.imageKeys !== undefined) {
+      if (
+        !Number.isSafeInteger(source.base.imageKeys) ||
+        source.base.imageKeys < 0
+      )
+        throw new Error('漢字manifestの基準世代の画像数が不正です');
+
+      result.base.imageKeys = source.base.imageKeys;
+    }
   }
 
-  for (const key of ['ambiguousCharacters', 'unresolvedPages'])
+  for (const key of [
+    'ambiguousCharacters',
+    'unresolvedPages',
+    'imageKeys',
+    'ambiguousImages',
+  ])
     if (source[key] !== undefined) {
       if (!Number.isSafeInteger(source[key]) || source[key] < 0)
         throw new Error('漢字manifestの集計値が不正です');

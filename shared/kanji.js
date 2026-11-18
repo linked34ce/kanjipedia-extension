@@ -29,8 +29,30 @@ export function chooseKanjiCandidate(dictionary, character) {
   )
     return null;
 
-  const candidates = dictionary.entries[character];
+  return uniquePath(dictionary.entries[character]);
+}
 
+export function isGlyphImageKey(value) {
+  return (
+    typeof value === 'string' &&
+    /^std_[A-Za-z0-9_]{1,64}\.png$/.exec(value)?.[0] === value
+  );
+}
+
+// 識別子は不透明な名前として扱い、Unicodeへ変換しない。
+// 16・60・120・180は検索結果・言葉見出し・先頭漢字欄・漢字本文で確認した表示サイズ。
+export function glyphImageKey(value) {
+  if (typeof value !== 'string') return null;
+
+  const match =
+    /^(?:https:\/\/www\.kanjipedia\.jp)?\/common\/images\/kanji\/(?:16|60|120|180)\/(std_[A-Za-z0-9_]{1,64}\.png)$/.exec(
+      value,
+    );
+
+  return match?.[0] === value ? match[1] : null;
+}
+
+function uniquePath(candidates) {
   if (
     !Array.isArray(candidates) ||
     candidates.some((item) => !safeKanjiPath(item?.path))
@@ -42,35 +64,64 @@ export function chooseKanjiCandidate(dictionary, character) {
   return paths.size === 1 ? [...paths][0] : null;
 }
 
+export function chooseKanjiImageCandidate(dictionary, source) {
+  const key = glyphImageKey(source);
+
+  if (!key || !dictionary.images || !Object.hasOwn(dictionary.images, key))
+    return null;
+
+  return uniquePath(dictionary.images[key]);
+}
+
+export function kanjiRecordIdentity(record) {
+  return {
+    kind: record.imageKey === undefined ? 'text' : 'image',
+    key: record.imageKey ?? record.character,
+  };
+}
+
 export function stableKanjiDictionary(records) {
   const entries = new Map();
+  const images = new Map();
   const owners = new Map();
 
-  for (const { character, path: value } of records) {
-    const path = safeKanjiPath(value);
+  for (const record of records) {
+    const { kind, key } = kanjiRecordIdentity(record);
+    const path = safeKanjiPath(record.path);
+    const table = kind === 'image' ? images : entries;
 
-    if (!isKanjiGrapheme(character) || !path)
+    if (
+      !path ||
+      (record.character !== undefined && record.imageKey !== undefined) ||
+      !(kind === 'image' ? isGlyphImageKey(key) : isKanjiGrapheme(key))
+    )
       throw new Error('漢字対応表の文字またはURLが不正です');
 
-    if (owners.has(path) && owners.get(path) !== character)
-      throw new Error(`漢字URLに異なる文字があります: ${path}`);
+    const owner = `${path}\0${kind}`;
 
-    owners.set(path, character);
+    if (owners.has(owner) && owners.get(owner) !== key)
+      throw new Error(`漢字URLに異なる文字または画像があります: ${path}`);
 
-    if (!entries.has(character)) entries.set(character, new Set());
+    owners.set(owner, key);
 
-    entries.get(character).add(path);
+    if (!table.has(key)) table.set(key, new Set());
+
+    table.get(key).add(path);
   }
 
-  return {
-    schemaVersion: 1,
-    entries: Object.fromEntries(
-      [...entries]
+  const sorted = (table) =>
+    Object.fromEntries(
+      [...table]
         .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
         .map(([character, paths]) => [
           character,
           [...paths].sort().map((path) => ({ path })),
         ]),
-    ),
+    );
+
+  return {
+    schemaVersion: images.size ? 2 : 1,
+    entries: sorted(entries),
+    ...(images.size ? { images: sorted(images) } : {}),
   };
 }

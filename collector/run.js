@@ -245,6 +245,7 @@ export async function processRun(
   const adapter = runAdapter(run);
 
   if (reparse) {
+    run.parserVersion = adapter.version;
     // 保存済みの証跡全体を1つの世代として、現在のパーサーで再検証する。
     for (const job of run.queue)
       if (job.bodyFile) {
@@ -411,16 +412,18 @@ export function reportRun(run) {
   ];
 
   for (const record of conflictRecords) {
-    const signature = runAdapter(run).signature(record);
+    const adapter = runAdapter(run);
+    const signature = adapter.signature(record);
+    const key = adapter.conflictKey?.(record) ?? record.path;
 
     if (
-      byPath.has(record.path) &&
-      byPath.get(record.path) !== signature &&
+      byPath.has(key) &&
+      byPath.get(key) !== signature &&
       !conflicts.includes(record.path)
     )
       conflicts.push(record.path);
 
-    byPath.set(record.path, signature);
+    byPath.set(key, signature);
   }
 
   return {
@@ -474,7 +477,7 @@ export async function exportRun(run, outputRoot, { partial = false } = {}) {
     .sort();
   const manifest = {
     ...report,
-    schemaVersion: 1,
+    schemaVersion: dictionary.schemaVersion,
     parserVersion: adapter.version,
     sha256: hash(body),
     generatedAt: new Date().toISOString(),
