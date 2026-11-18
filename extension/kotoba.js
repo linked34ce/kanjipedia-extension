@@ -20,11 +20,26 @@
   function chooseKanjiCandidate(dictionary, character) {
     if (!isKanjiGrapheme(character) || !Object.hasOwn(dictionary.entries, character))
       return null;
-    const candidates = dictionary.entries[character];
+    return uniquePath(dictionary.entries[character]);
+  }
+  function glyphImageKey(value) {
+    if (typeof value !== "string") return null;
+    const match = /^(?:https:\/\/www\.kanjipedia\.jp)?\/common\/images\/kanji\/(?:16|60|120|180)\/(std_[A-Za-z0-9_]{1,64}\.png)$/.exec(
+      value
+    );
+    return match?.[0] === value ? match[1] : null;
+  }
+  function uniquePath(candidates) {
     if (!Array.isArray(candidates) || candidates.some((item) => !safeKanjiPath(item?.path)))
       return null;
     const paths = new Set(candidates.map((item) => safeKanjiPath(item.path)));
     return paths.size === 1 ? [...paths][0] : null;
+  }
+  function chooseKanjiImageCandidate(dictionary, source) {
+    const key = glyphImageKey(source);
+    if (!key || !dictionary.images || !Object.hasOwn(dictionary.images, key))
+      return null;
+    return uniquePath(dictionary.images[key]);
   }
 
   // extension/kotoba-source.js
@@ -43,6 +58,7 @@
       (node) => !["A", "SUP", "IMG"].includes(node.tagName) || node.tagName === "SUP" && (node.children.length || !/^[▲△]+$/u.test(node.textContent))
     ))
       return 0;
+    const images = [...heading.children].filter((node) => node.tagName === "IMG");
     let offset = 0;
     const nodes = [...heading.childNodes].map((node) => {
       const start = offset;
@@ -68,6 +84,21 @@
       anchor.href = new URL(path, ORIGIN).href;
       anchor.dataset.kanjipediaKanji = "1";
       range.surroundContents(anchor);
+      count++;
+    }
+    for (const image of images) {
+      if (image.hasAttribute("srcset") || image.hasAttribute("sizes")) continue;
+      const key = glyphImageKey(image.getAttribute("src"));
+      if (!key || glyphImageKey(image.src) !== key) continue;
+      const path = chooseKanjiImageCandidate(dictionary, image.src);
+      if (!path) continue;
+      const anchor = document2.createElement("a");
+      anchor.href = new URL(path, ORIGIN).href;
+      anchor.dataset.kanjipediaKanji = "1";
+      anchor.dataset.kanjipediaImage = "1";
+      if (!image.alt.trim()) anchor.setAttribute("aria-label", "\u6F22\u5B57\u9805\u76EE\u3092\u958B\u304F");
+      image.before(anchor);
+      anchor.append(image);
       count++;
     }
     return count;

@@ -8,6 +8,8 @@ GitHub向けの対応表は `data/published/`、その対応表から生成し�
 
 漢字対応表の公開スナップショットは独立した`data/kanji/published/`、生成物は`extension/kanji-data.js`と`extension/kotoba.js`です。MV3は漢字ページで下つき用、言葉ページで漢字見出し用のデータJS・処理JSだけを読み込みます。共通CSS以外をページ間で初期化しません。追加権限・通信・service workerはありません。
 
+漢字辞書のschemaVersion 2は通常文字の`entries`と標準字体画像識別子の`images`を独立して保持します。schemaVersion 1も読み込めます。画像の収集・URL検証・元のimgを保つリンク化の契約は[標準字体画像の漢字リンク](kanji-images.md)を参照してください。`node collector/cli.js reparse-kanji --run RUN_ID --accepted-only`は受入済みページだけをオフライン再解析し、失敗・未受入ページを維持します。解析器更新後に部分辞書を更新する用途で使い、未完了なら従来どおり終了コード2となります。
+
 ## 環境とオフライン検証
 
 Node.js 24系LTSとnpmを使用します。依存バージョンは `package.json` と `package-lock.json` で固定しています。
@@ -25,7 +27,7 @@ npm run test:browser
 
 テスト自体は外部サイトへアクセスしません。ブラウザのインストールは初回のみダウンロードが必要です。ブラウザテストは合成データを一時フォルダーにビルドして本物のMV3拡張として読み込み、通信を遮断したページで比較します。結果と比較画像は `artifacts/` に出力します。普段のChromeプロファイルは使用しません。
 
-`npm run test:browser`は下つきと言葉大見出しの両方を検証します。`node tests/browser-kotoba.js --evidence`は少数調査で保存した螺旋HTML・4つのCSSをハッシュ検証して再利用します。サイトのスクリプトを除き、外部通信を遮断した状態で検証するため、実サイトでの手動確認とは区別します。`--extension DIR`でビルド済みの配布フォルダーも検証できます。
+`npm run test:browser`は下つき・言葉大見出しの通常文字・標準字体画像を検証します。`node tests/browser-kotoba.js --evidence`は少数調査で保存した螺旋HTML・4つのCSSをハッシュ検証して再利用します。画像の2例は`node tests/browser-images.js --evidence`で保存HTML/CSSを検証します。画像応答は合成SVGに差し替え、元の画像URL・要素・属性・レイアウト・操作を確認します。サイトのスクリプトを除き、外部通信を遮断した状態で検証するため、実サイトでの手動確認とは区別します。`--extension DIR`でビルド済みの配布フォルダーも検証できます。
 
 期待値の独立性、異常系・保存障害の確認方法、対象別の検証範囲は [テストの方針と全体点検](testing.md) を参照してください。ブラウザ試験は受入例の期待リンクを固定しています。別の受入例では `node tests/browser.js --input FILE --html HTML_FILE --expected EXPECTED_JSON` として、仕様や確認済み資料から用意した `{ text, href }` の配列を渡します。一時フォルダーとブラウザプロファイルは終了時に削除します。
 

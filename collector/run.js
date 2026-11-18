@@ -239,16 +239,28 @@ export async function processRun(
   run,
   directory,
   gate,
-  { reparse = false, cancelled = () => false, progress = () => {} } = {},
+  {
+    reparse = false,
+    acceptedOnly = false,
+    cancelled = () => false,
+    progress = () => {},
+  } = {},
 ) {
   const save = () => writeJSON(path.join(directory, 'run.json'), run);
   const adapter = runAdapter(run);
+
+  if (acceptedOnly && (!reparse || run.kind !== 'kanji'))
+    throw new Error('受入済みページの再解析は漢字run専用です');
+
+  const selected = acceptedOnly
+    ? new Set(run.queue.filter((job) => job.state === 'done'))
+    : null;
 
   if (reparse) {
     run.parserVersion = adapter.version;
     // 保存済みの証跡全体を1つの世代として、現在のパーサーで再検証する。
     for (const job of run.queue)
-      if (job.bodyFile) {
+      if (selected ? selected.has(job) : job.bodyFile) {
         job.state = 'inflight';
         delete job.parsed;
       }
@@ -266,6 +278,8 @@ export async function processRun(
   for (let index = 0; index < run.queue.length; index++) {
     const job = run.queue[index];
 
+    if (selected && !selected.has(job)) continue;
+
     if (cancelled()) throw new Stop('Interrupted; queue saved', 2);
 
     if (job.state === 'done') continue;
@@ -279,6 +293,9 @@ export async function processRun(
       let page = await restorePage(files);
 
       if (!page) {
+        if (acceptedOnly)
+          throw new Stop('受入済みページの保存応答がありません');
+
         if (reparse) {
           job.state = 'pending';
 

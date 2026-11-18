@@ -136,6 +136,50 @@ test('GitHub向けパッケージは対応表と収集範囲だけを公開し�
   ]);
 });
 
+test('画像付き原本と画像数を公開要約へ保存し、画像ファイルや生証跡を含めない', async (t) => {
+  const { temporary, input, kanjiInput } = await packageInput(t);
+  const dictionary = await readJSON(kanjiInput);
+
+  dictionary.schemaVersion = 2;
+  dictionary.images = { 'std_8D0F.png': [{ path: '/kanji/0000408700' }] };
+  await writeJSON(kanjiInput, dictionary);
+  const sourceFile = path.join(path.dirname(kanjiInput), 'manifest.json');
+  const source = await readJSON(sourceFile);
+
+  await writeJSON(sourceFile, {
+    ...source,
+    schemaVersion: 2,
+    sha256: hash(await fs.readFile(kanjiInput)),
+    imageKeys: 1,
+    ambiguousImages: 0,
+    imageBody: '非公開の画像データ',
+  });
+  const options = {
+    directory: path.join(temporary, 'published'),
+    kanjiDirectory: path.join(temporary, 'kanji-published'),
+    extensionOutput: path.join(temporary, 'extension'),
+    kanjiInput,
+  };
+
+  await packageData(input, options);
+  const published = await readJSON(
+    path.join(options.kanjiDirectory, 'manifest.json'),
+  );
+
+  assert.equal(published.schemaVersion, 2);
+  assert.equal(published.imageKeys, 1);
+  assert.equal(published.ambiguousImages, 0);
+  assert.equal(published.imageBody, undefined);
+  assert.deepEqual(
+    await readJSON(path.join(options.kanjiDirectory, 'dictionary.json')),
+    dictionary,
+  );
+  assert.deepEqual((await fs.readdir(options.kanjiDirectory)).sort(), [
+    'dictionary.json',
+    'manifest.json',
+  ]);
+});
+
 test('入力ハッシュが不一致なら公開済み辞書・manifest・生成JSを上書きしない', async (t) => {
   const { temporary, input, manifest, kanjiInput } = await packageInput(t);
   const directory = path.join(temporary, 'published');

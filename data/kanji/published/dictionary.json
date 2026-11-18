@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "entries": {
     "丁": [
       {
@@ -3079,6 +3079,68 @@
     "龝": [
       {
         "path": "/kanji/0007448300"
+      }
+    ]
+  },
+  "images": {
+    "std_5AC2.png": [
+      {
+        "path": "/kanji/0004263100"
+      }
+    ],
+    "std_66C4.png": [
+      {
+        "path": "/kanji/0006975400"
+      }
+    ],
+    "std_6840.png": [
+      {
+        "path": "/kanji/0001868500"
+      }
+    ],
+    "std_7AC7.png": [
+      {
+        "path": "/kanji/0005248400"
+      }
+    ],
+    "std_7D9F.png": [
+      {
+        "path": "/kanji/0007259500"
+      }
+    ],
+    "std_852C.png": [
+      {
+        "path": "/kanji/0004189800"
+      }
+    ],
+    "std_89AF.png": [
+      {
+        "path": "/kanji/0002323600"
+      }
+    ],
+    "std_8D0F.png": [
+      {
+        "path": "/kanji/0000408700"
+      }
+    ],
+    "std_8DEB.png": [
+      {
+        "path": "/kanji/0001533500"
+      }
+    ],
+    "std_9058.png": [
+      {
+        "path": "/kanji/0002307400"
+      }
+    ],
+    "std_95BC.png": [
+      {
+        "path": "/kanji/0000069200"
+      }
+    ],
+    "std_E598.png": [
+      {
+        "path": "/kanji/0000032400"
       }
     ]
   }

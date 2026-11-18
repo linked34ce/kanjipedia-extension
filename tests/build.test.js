@@ -162,3 +162,67 @@ test('入力manifestのハッシュ不一致でビルドを拒否し、既存生
     '確定済みの生成物',
   );
 });
+
+test('画像付き辞書を安全に生成し、不正な画像表やmanifestでは既存生成物を保持する', async (t) => {
+  const directory = await temporaryDirectory(t);
+  const input = path.join(directory, 'word/dictionary.json');
+  const kanjiInput = path.join(directory, 'kanji/dictionary.json');
+  const manifest = path.join(directory, 'kanji/manifest.json');
+  const output = path.join(directory, 'extension');
+  const dictionary = {
+    schemaVersion: 2,
+    entries: {},
+    images: { 'std_8D0F.png': [{ path: '/kanji/0000408700' }] },
+  };
+
+  await writeJSON(input, { schemaVersion: 1, entries: {} });
+  await writeJSON(kanjiInput, dictionary);
+  await writeJSON(manifest, {
+    schemaVersion: 2,
+    sha256: hash(await fs.readFile(kanjiInput)),
+  });
+  const result = await buildExtension({ input, kanjiInput, output });
+  const context = vm.createContext({});
+
+  vm.runInContext(
+    await fs.readFile(path.join(output, 'kanji-data.js'), 'utf8'),
+    context,
+  );
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(context.__KANJIPEDIA_KANJI_DATA__)),
+    dictionary,
+  );
+  assert.equal(result.kanji.imageKeys, 1);
+  assert.equal(context.__KANJIPEDIA_DATA__, undefined);
+  const files = await fs.readdir(output);
+  const before = await Promise.all(
+    files.map((file) => fs.readFile(path.join(output, file))),
+  );
+
+  await writeJSON(manifest, {
+    schemaVersion: 1,
+    sha256: hash(await fs.readFile(kanjiInput)),
+  });
+  await assert.rejects(
+    buildExtension({ input, kanjiInput, output }),
+    /スキーマバージョン/,
+  );
+  await writeJSON(kanjiInput, {
+    ...dictionary,
+    images: { '../std_8D0F.png': [{ path: '/kanji/0000408700' }] },
+  });
+  await writeJSON(manifest, {
+    schemaVersion: 2,
+    sha256: hash(await fs.readFile(kanjiInput)),
+  });
+  await assert.rejects(
+    buildExtension({ input, kanjiInput, output }),
+    /画像のキー/,
+  );
+  assert.deepEqual(
+    await Promise.all(
+      files.map((file) => fs.readFile(path.join(output, file))),
+    ),
+    before,
+  );
+});

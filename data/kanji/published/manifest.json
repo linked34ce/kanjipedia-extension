@@ -1,15 +1,15 @@
 {
-  "schemaVersion": 1,
-  "parserVersion": "1.0.0",
+  "schemaVersion": 2,
+  "parserVersion": "1.1.0",
   "runId": "85528495-1aa0-4e41-8b5b-b4af01425a85",
-  "generatedAt": "2026-11-17T16:49:08.825Z",
+  "generatedAt": "2026-11-18T14:06:00.808Z",
   "runCreatedAt": "2026-11-17T16:36:43.477Z",
   "startedAt": "2026-11-17T16:27:17.210Z",
   "finishedAt": "2026-11-17T16:37:23.939Z",
   "complete": false,
-  "records": 626,
-  "uniqueURLs": 616,
-  "unresolved": 12,
+  "records": 638,
+  "uniqueURLs": 628,
+  "unresolved": 0,
   "conflicts": [],
   "prefixes": [
     {
@@ -26,10 +26,10 @@
         6
       ],
       "consistent": false,
-      "unresolved": 11,
+      "unresolved": 0,
       "observedRows": 662,
       "observedUniqueURLs": 662,
-      "observedUnresolved": 16,
+      "observedUnresolved": 5,
       "failedPages": [
         6
       ],
@@ -47,10 +47,10 @@
       "duplicateRows": 0,
       "missingPages": [],
       "consistent": true,
-      "unresolved": 1,
+      "unresolved": 0,
       "observedRows": 74,
       "observedUniqueURLs": 74,
-      "observedUnresolved": 1,
+      "observedUnresolved": 0,
       "failedPages": [],
       "unfetchedPages": []
     },
@@ -81,6 +81,8 @@
   },
   "ambiguousCharacters": 0,
   "unresolvedPages": 1,
+  "imageKeys": 12,
+  "ambiguousImages": 0,
   "coverage": {
     "kind": "reading-prefixes",
     "searchType": "ky",
@@ -710,12 +712,11 @@
       "許容字体・異体字・IVSの網羅性"
     ],
     "pending": [
-      "image-glyph: 12行",
       "あの未受入ページ: 6"
     ]
   },
   "dictionaryKeys": 616,
-  "sha256": "7e79d133ad580ce963a4c830d1bce1eab025eb1f6125b3e00e3cb551e5e119bd",
+  "sha256": "05dfadae11b8148e181a350d18c183d1f2c9513b37a6df1f1ec933fd68d5f39a",
   "source": "https://www.kanjipedia.jp",
   "redistribution": "github-only-user-approved"
 }

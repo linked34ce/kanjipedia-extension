@@ -1,4 +1,4 @@
-/* サイトの書体と余白を保ち、下つきのリンクだけを強調する。 */
+/* サイトの書体と余白を保ち、追加リンクを強調する。 */
 p[data-kanjipedia-shitatsuki='1'] > a[href],
 #kotobaArea > p > a[data-kanjipedia-kanji='1'] {
   background-color: #d6e9fa;
@@ -29,4 +29,15 @@ p[data-kanjipedia-shitatsuki='1'] > a[href]:focus-visible,
   color: inherit;
   letter-spacing: inherit;
   vertical-align: baseline;
+}
+
+/* 不透明な背景の標準字体画像も、寸法を変えずにリンクと分かるようにする。 */
+#kotobaArea > p > a[data-kanjipedia-image='1'] > img {
+  outline: 2px solid #d6e9fa;
+  outline-offset: 0;
+}
+
+#kotobaArea > p > a[data-kanjipedia-image='1']:hover > img,
+#kotobaArea > p > a[data-kanjipedia-image='1']:focus-visible > img {
+  outline-color: #bedaf3;
 }

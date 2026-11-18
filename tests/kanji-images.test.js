@@ -18,6 +18,8 @@ import {
 import { temporaryDirectory } from './helpers/files.js';
 import { writeJSON, readJSON, hash } from '../collector/store.js';
 import path from 'node:path';
+import { JSDOM } from 'jsdom';
+import { linkKotobaDocument } from '../extension/kotoba-source.js';
 
 const image = '<img src="/common/images/kanji/60/std_8D0F.png">';
 const record = { imageKey: 'std_8D0F.png', path: '/kanji/0000408700' };
@@ -249,4 +251,139 @@ test('保存した検索から画像候補を追加HTTPなしで復元し、画�
   assert.equal(result.imageKeys, 1);
   assert.equal(result.ambiguousImages, 0);
   assert.equal(result.unresolved, 0);
+});
+
+test('受入済みページだけの再解析で画像候補を復元し、保留ページと未完了状態は保つ', async (t) => {
+  const directory = await temporaryDirectory(t);
+  const run = createRun([{ prefix: 'あ' }], { kind: 'kanji' });
+  const body = kanjiSearchFixture({
+    total: 4,
+    last: 2,
+    rows: kanjiRow(image, '0000408700') + kanjiRow('螺', '0007015300'),
+  });
+
+  Object.assign(run.queue[0], {
+    state: 'done',
+    bodyFile: '3042-1.html',
+    bodyHash: hash(body),
+    parsed: {
+      total: 4,
+      lastPage: 2,
+      rowCount: 2,
+      records: [],
+      diagnostics: [{ path: record.path, diagnostic: 'image-glyph' }],
+    },
+  });
+  run.queue.push({
+    prefix: 'あ',
+    page: 2,
+    conditions: 'ky=1&sk=leftHand',
+    state: 'failed',
+    bodyFile: '3042-2.html',
+    attempts: 1,
+    error: '以前からの保留',
+    parsed: {
+      total: 4,
+      lastPage: 2,
+      rowCount: 1,
+      records: [],
+      diagnostics: [{ path: '/kanji/0000000001', diagnostic: 'image-glyph' }],
+    },
+  });
+  const held = structuredClone(run.queue[1]);
+
+  await writeJSON(path.join(directory, '3042-1.response.json'), {
+    body,
+    bodyHash: hash(body),
+    status: 200,
+    url: 'https://www.kanjipedia.jp/search?k=あ&ky=1&sk=leftHand',
+    fetchedAt: '2026-11-18T00:00:00Z',
+  });
+
+  const report = await processRun(run, directory, null, {
+    reparse: true,
+    acceptedOnly: true,
+  });
+
+  assert.equal(report.complete, false);
+  assert.deepEqual(run.queue[1], held);
+  assert.equal(report.unresolved, 0);
+  assert.equal(run.queue[0].parsed.records[0].imageKey, 'std_8D0F.png');
+  assert.deepEqual(report.prefixes[0].failedPages, [2]);
+});
+
+function imagePage(t, markup, head = '') {
+  const dom = new JSDOM(
+    `${head}<div id="kotobaArea"><p id="heading">${markup}</p><p class="kotobaYomi">あまる</p></div>`,
+    { url: 'https://www.kanjipedia.jp/kotoba/0000409200' },
+  );
+
+  t.after(() => dom.window.close());
+
+  return dom.window.document;
+}
+
+test('画像の字形・属性・要素とイベントを保持して一字分を同一タブのリンクにする', (t) => {
+  const document = imagePage(t, `<sup>▲</sup>${image}る`);
+  const img = document.querySelector('img');
+  const before = img.outerHTML;
+  let events = 0;
+
+  img.addEventListener('proof', () => events++);
+  assert.equal(linkKotobaDocument(document, dictionary), 1);
+  const anchor = document.querySelector('a');
+
+  assert.equal(anchor.href, 'https://www.kanjipedia.jp/kanji/0000408700');
+  assert.equal(anchor.target, '');
+  assert.equal(anchor.firstElementChild, img);
+  assert.equal(img.outerHTML, before);
+  assert.equal(anchor.getAttribute('aria-label'), '漢字項目を開く');
+  assert.equal(document.getElementById('heading').textContent, '▲る');
+  img.dispatchEvent(new document.defaultView.Event('proof'));
+  assert.equal(events, 1);
+  assert.equal(linkKotobaDocument(document, dictionary), 0);
+  assert.equal(document.querySelectorAll('a a').length, 0);
+});
+
+test('同じ画像の反復と既存リンクを区別し、altをURLの根拠にしない', (t) => {
+  const document = imagePage(
+    t,
+    `${image}${image}<a href="/existing">${image}</a><img alt="贏" src="unknown.png">`,
+  );
+  const original = document.querySelector('a');
+
+  assert.equal(linkKotobaDocument(document, dictionary), 2);
+  assert.equal(document.querySelector('a[href="/existing"]'), original);
+  assert.equal(document.querySelectorAll('a[data-kanjipedia-image]').length, 2);
+  assert.equal(
+    document.querySelector('img[alt="贏"]').parentElement.id,
+    'heading',
+  );
+});
+
+test('曖昧な画像・srcset・外部base・未知の入れ子は変更しない', (t) => {
+  const ambiguous = {
+    ...dictionary,
+    images: {
+      'std_8D0F.png': [
+        { path: '/kanji/0000408700' },
+        { path: '/kanji/0000000001' },
+      ],
+    },
+  };
+  const cases = [
+    [image, ambiguous, ''],
+    [image.replace('>', ' srcset="other.png 2x">'), dictionary, ''],
+    [image, dictionary, '<base href="https://evil.test/">'],
+    [`<ruby>${image}</ruby>`, dictionary, ''],
+    ['<img src="/common/images/kanji/99/std_8D0F.png">', dictionary, ''],
+  ];
+
+  for (const [markup, data, head] of cases) {
+    const document = imagePage(t, markup, head);
+    const before = document.body.innerHTML;
+
+    assert.equal(linkKotobaDocument(document, data), 0);
+    assert.equal(document.body.innerHTML, before);
+  }
 });

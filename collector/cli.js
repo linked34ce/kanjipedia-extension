@@ -45,6 +45,7 @@ const { positionals, values } = parseArgs({
     base: { type: 'string' },
     'seed-page': { type: 'string' },
     'from-survey': { type: 'boolean' },
+    'accepted-only': { type: 'boolean' },
     path: { type: 'string' },
     variants: { type: 'string' },
   },
@@ -74,12 +75,15 @@ process.on('SIGINT', () => {
 });
 
 try {
+  if (values['accepted-only'] && !(kanjiCommand && action === 'reparse'))
+    throw new Error('--accepted-onlyはreparse-kanji専用です');
+
   if (command === 'help') {
     console.log(
       'survey [--group terms|search|kana|article|target|kotoba-kanji|kanji-articles|kotoba-style] [--refresh] [--max-requests 10]\ncollect [--prefixes あ,か] [--full] [--from-survey] [--seed-page 2] [--max-requests 10]\nresume --run ID [--max-requests 10]\nreparse --run ID (offline)\nreport --run ID\nexport --run ID [--partial]\nexport-kanji-seed (offline; verified partial data)\nbuild [--input FILE] [--kanji-input FILE]\nvalidate [--input FILE] [--kanji-input FILE]\nreview-variants --path /kotoba/0005614200 --variants 白亜,白堊 (offline)\nreset-failures (preserves cooldown and daily budget)',
     );
     console.log(
-      'survey --group kanji-reading [--refresh]\ncollect-kanji [--prefixes あ,ら,ゔ] [--full] [--base FILE] [--from-survey] [--max-requests 10]\nresume-kanji --run ID [--max-requests 10]\nreparse-kanji --run ID (offline)\nreport-kanji --run ID\nexport-kanji --run ID [--partial]',
+      'survey --group kanji-reading [--refresh]\ncollect-kanji [--prefixes あ,ら,ゔ] [--full] [--base FILE] [--from-survey] [--max-requests 10]\nresume-kanji --run ID [--max-requests 10]\nreparse-kanji --run ID [--accepted-only] (offline)\nreport-kanji --run ID\nexport-kanji --run ID [--partial]',
     );
   } else if (command === 'build' || command === 'validate') {
     let input = values.input;
@@ -489,6 +493,7 @@ try {
       else {
         const report = await processRun(run, runDirectory(run.runId), gate, {
           reparse: action === 'reparse',
+          acceptedOnly: Boolean(values['accepted-only']),
           cancelled: () => cancelled,
           progress: print,
         });

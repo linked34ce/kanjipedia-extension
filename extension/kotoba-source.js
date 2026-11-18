@@ -1,5 +1,9 @@
 import { ORIGIN } from '../shared/core.js';
-import { chooseKanjiCandidate } from '../shared/kanji.js';
+import {
+  chooseKanjiCandidate,
+  chooseKanjiImageCandidate,
+  glyphImageKey,
+} from '../shared/kanji.js';
 
 export function linkKotobaDocument(document, dictionary) {
   if (
@@ -22,7 +26,7 @@ export function linkKotobaDocument(document, dictionary) {
 
   const heading = headings[0];
 
-  // 確認した直下の構造だけを扱い、既存リンクや外字画像はそのまま残す。
+  // 確認した直下の構造だけを扱い、既存要素を置き換えない。
   if (
     [...heading.children].some(
       (node) =>
@@ -32,6 +36,8 @@ export function linkKotobaDocument(document, dictionary) {
     )
   )
     return 0;
+
+  const images = [...heading.children].filter((node) => node.tagName === 'IMG');
 
   let offset = 0;
   const nodes = [...heading.childNodes].map((node) => {
@@ -66,6 +72,30 @@ export function linkKotobaDocument(document, dictionary) {
     anchor.href = new URL(path, ORIGIN).href;
     anchor.dataset.kanjipediaKanji = '1';
     range.surroundContents(anchor);
+    count++;
+  }
+
+  for (const image of images) {
+    if (image.hasAttribute('srcset') || image.hasAttribute('sizes')) continue;
+
+    const key = glyphImageKey(image.getAttribute('src'));
+
+    // base要素で別オリジンへ解決される場合も、画像の名前だけでは採用しない。
+    if (!key || glyphImageKey(image.src) !== key) continue;
+
+    const path = chooseKanjiImageCandidate(dictionary, image.src);
+
+    if (!path) continue;
+
+    const anchor = document.createElement('a');
+
+    anchor.href = new URL(path, ORIGIN).href;
+    anchor.dataset.kanjipediaKanji = '1';
+    anchor.dataset.kanjipediaImage = '1';
+    if (!image.alt.trim()) anchor.setAttribute('aria-label', '漢字項目を開く');
+
+    image.before(anchor);
+    anchor.append(image);
     count++;
   }
 
