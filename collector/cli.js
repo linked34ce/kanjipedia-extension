@@ -83,7 +83,7 @@ try {
       'survey [--group terms|search|kana|article|target|kotoba-kanji|kanji-articles|kotoba-style] [--refresh] [--max-requests 10]\ncollect [--prefixes あ,か] [--full] [--from-survey] [--seed-page 2] [--max-requests 10]\nresume --run ID [--max-requests 10]\nreparse --run ID (offline)\nreport --run ID\nexport --run ID [--partial]\nexport-kanji-seed (offline; verified partial data)\nbuild [--input FILE] [--kanji-input FILE]\nvalidate [--input FILE] [--kanji-input FILE]\nreview-variants --path /kotoba/0005614200 --variants 白亜,白堊 (offline)\nreset-failures (preserves cooldown and daily budget)',
     );
     console.log(
-      'survey --group kanji-reading [--refresh]\ncollect-kanji [--prefixes あ,ら,ゔ] [--full] [--base FILE] [--from-survey] [--max-requests 10]\nresume-kanji --run ID [--max-requests 10]\nreparse-kanji --run ID [--accepted-only] (offline)\nreport-kanji --run ID\nexport-kanji --run ID [--partial]',
+      'survey --group kanji-reading [--refresh]\ncollect-kanji [--prefixes あ,ら,ゔ] [--full] [--base FILE] [--from-survey] [--max-requests 10]\nresume-kanji --run ID [--prefixes PREFIXES] [--max-requests 10]\nreparse-kanji --run ID [--accepted-only] (offline)\nreport-kanji --run ID\nexport-kanji --run ID [--partial]',
     );
   } else if (command === 'build' || command === 'validate') {
     let input = values.input;
@@ -494,6 +494,10 @@ try {
         const report = await processRun(run, runDirectory(run.runId), gate, {
           reparse: action === 'reparse',
           acceptedOnly: Boolean(values['accepted-only']),
+          prefixes:
+            kanjiCommand && action === 'resume' && values.prefixes !== undefined
+              ? values.prefixes.split(',').filter(Boolean)
+              : undefined,
           cancelled: () => cancelled,
           progress: print,
         });

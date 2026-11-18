@@ -143,6 +143,41 @@ test('別の読み範囲に現れる同じ漢字URLは重複として統合す�
   assert.deepEqual(report.conflicts, []);
 });
 
+test('未受入の読み範囲を保ったまま別の範囲だけ再開し、全体を完了扱いしない', async (t) => {
+  const directory = await temporaryDirectory(t);
+  const run = runFor(['あ', 'い']);
+  const failed = fakeGate([
+    kanjiSearchFixture().replace('<a>1</a>', '<a>2</a>'),
+  ]);
+
+  await assert.rejects(processRun(run, directory, failed.gate), /現在ページ/);
+  const held = structuredClone(run.queue[0]);
+  const next = fakeGate([kanjiSearchFixture({ prefix: 'い' })]);
+  const report = await processRun(run, directory, next.gate, {
+    prefixes: ['い'],
+  });
+
+  assert.deepEqual(run.queue[0], held);
+  assert.equal(run.queue[1].state, 'done');
+  assert.equal(report.complete, false);
+  assert.equal(report.prefixes[1].actualTotal, 1);
+  assert.ok(
+    next.requests.every(
+      (url) =>
+        !new URL(url).searchParams.has('k') ||
+        new URL(url).searchParams.get('k') === 'い',
+    ),
+  );
+  await assert.rejects(
+    exportRun(run, path.join(directory, 'out')),
+    /Incomplete run/,
+  );
+  await assert.rejects(
+    processRun(run, directory, null, { prefixes: ['う'] }),
+    /読み範囲/,
+  );
+});
+
 test('漢字URLの別字矛盾は後続取得を止め、再開・再解析・部分出力でも保持する', async (t) => {
   const directory = await temporaryDirectory(t);
   const run = runFor(['あ', 'い', 'う']);
@@ -201,20 +236,22 @@ for (const [label, second, reason] of [
   ],
   ['反復ページ', kanjiSearchFixture({ total: 3, last: 3, page: 2 }), /反復/],
   [
-    '末尾ページの行数超過',
+    '1ページの上限超過',
     kanjiSearchFixture({
       total: 3,
       last: 2,
       page: 2,
-      rows: kanjiRow('阿', '0000002900') + kanjiRow('亞', '0000000100'),
+      rows: Array.from({ length: 101 }, (_, index) =>
+        kanjiRow('阿', String(index + 1).padStart(10, '0')),
+      ).join(''),
     }),
-    /are inconsistent/,
+    /行数/,
   ],
 ])
   test(`漢字検索の${label}を検出して完成世代を出力しない`, async (t) => {
     const directory = await temporaryDirectory(t);
     const first =
-      label === '末尾ページの行数超過'
+      label === '1ページの上限超過'
         ? kanjiSearchFixture({
             total: 3,
             last: 2,
@@ -229,9 +266,44 @@ for (const [label, second, reason] of [
     assert.equal(saved.complete, false);
     assert.equal(
       reportRun(saved).prefixes[0].observedRows,
-      label === '末尾ページの行数超過' ? 3 : 2,
+      label === '1ページの上限超過' ? 1 : 2,
     );
   });
+
+test('途中ページの実際の行数が少なくても全ページのURLが整合すれば受け入れる', async (t) => {
+  const directory = await temporaryDirectory(t);
+  const run = runFor();
+  const { gate, requests } = fakeGate([
+    kanjiSearchFixture({
+      total: 8,
+      last: 3,
+      rows: kanjiRow() + kanjiRow('阿', '0000002900'),
+    }),
+    kanjiSearchFixture({
+      total: 8,
+      last: 3,
+      page: 2,
+      rows: kanjiRow('亞', '0000000100'),
+    }),
+    kanjiSearchFixture({
+      total: 8,
+      last: 3,
+      page: 3,
+      rows: kanjiRow('螺', '0007015300'),
+    }),
+  ]);
+  const report = await processRun(run, directory, gate);
+
+  assert.equal(report.complete, true);
+  assert.equal(report.prefixes[0].actualTotal, 4);
+  assert.equal(report.prefixes[0].countDifference, -4);
+  assert.equal(report.prefixes[0].uniqueURLs, 4);
+  assert.equal(requests.length, 4);
+  assert.deepEqual(
+    run.queue.map((job) => job.parsed.rowCount),
+    [2, 1, 1],
+  );
+});
 
 for (const total of [1, 4, 999])
   test(`表示${total}件でも実3行・2ページを採用し、差を保存してオフライン再解析する`, async (t) => {

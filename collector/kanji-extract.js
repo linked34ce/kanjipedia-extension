@@ -6,7 +6,7 @@ import {
   glyphImageKey,
 } from '../shared/kanji.js';
 
-export const KANJI_READING_PARSER_VERSION = '1.3.0';
+export const KANJI_READING_PARSER_VERSION = '1.4.0';
 
 export function kanjiReadingURL(prefix, page = 1, explicitFirst = false) {
   if (
@@ -119,7 +119,11 @@ export function extractKanjiReading(html, { prefix, page, ...source }) {
 
     const rows = [...lists[0].children];
 
-    if (!rows.length || rows.some((node) => node.tagName !== 'LI'))
+    if (
+      !rows.length ||
+      rows.length > 100 ||
+      rows.some((node) => node.tagName !== 'LI')
+    )
       throw new Error('漢字検索の行数または行構造が不正です');
 
     const single = page === 1 && !links.length && !currents.length;

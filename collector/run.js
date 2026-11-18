@@ -185,6 +185,7 @@ export function acceptPage(run, job, parsed) {
   parsed.lastPage = lastPage;
 
   if (
+    run.kind !== 'kanji' &&
     job.page < lastPage &&
     others.some(
       (j) => j.page < lastPage && j.parsed.rowCount !== parsed.rowCount,
@@ -242,6 +243,7 @@ export async function processRun(
   {
     reparse = false,
     acceptedOnly = false,
+    prefixes,
     cancelled = () => false,
     progress = () => {},
   } = {},
@@ -251,6 +253,18 @@ export async function processRun(
 
   if (acceptedOnly && (!reparse || run.kind !== 'kanji'))
     throw new Error('受入済みページの再解析は漢字run専用です');
+
+  if (
+    prefixes !== undefined &&
+    (run.kind !== 'kanji' ||
+      reparse ||
+      !Array.isArray(prefixes) ||
+      !prefixes.length ||
+      prefixes.some(
+        (prefix) => !run.prefixPlan.some((plan) => plan.prefix === prefix),
+      ))
+  )
+    throw new Error('再開する漢字の読み範囲が不正です');
 
   const selected = acceptedOnly
     ? new Set(run.queue.filter((job) => job.state === 'done'))
@@ -279,6 +293,7 @@ export async function processRun(
     const job = run.queue[index];
 
     if (selected && !selected.has(job)) continue;
+    if (prefixes && !prefixes.includes(job.prefix)) continue;
 
     if (cancelled()) throw new Stop('Interrupted; queue saved', 2);
 
@@ -366,7 +381,6 @@ export function reportRun(run) {
           (page) => !done.some((j) => j.page === page),
         )
       : [1];
-    const pageSize = done.find((job) => job.page < pages)?.parsed.rowCount;
     const listedConsistent =
       !missingPages.length &&
       rows === uniqueURLs &&
@@ -374,10 +388,8 @@ export function reportRun(run) {
       done.every(
         (job) =>
           job.page <= pages &&
-          (pageSize === undefined ||
-            (job.page < pages
-              ? job.parsed.rowCount === pageSize
-              : job.parsed.rowCount > 0 && job.parsed.rowCount <= pageSize)),
+          job.parsed.rowCount <= 100 &&
+          (pages === 1 || job.parsed.rowCount > 0),
       );
 
     return {
