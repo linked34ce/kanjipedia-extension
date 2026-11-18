@@ -8,6 +8,7 @@ import { buildExtension } from '../scripts/build.js';
 import { root } from '../scripts/dictionary.js';
 import { hash, readJSON, writeJSON } from '../collector/store.js';
 import { verifyKanjiSeed } from '../collector/kanji-seed.js';
+import { highlightPixels } from './helpers/highlight.js';
 
 const origin = 'https://www.kanjipedia.jp';
 const url = `${origin}/kotoba/0007016000`;
@@ -244,7 +245,7 @@ try {
               href: node.href,
               target: node.target,
               typography: typography(getComputedStyle(node)),
-              highlight: getComputedStyle(node).backgroundColor,
+              highlight: getComputedStyle(node, '::before').backgroundImage,
             }),
           ),
         };
@@ -269,8 +270,9 @@ try {
         for (const entry of state.links) {
           assert.equal(entry.target, '');
           assert.deepEqual(entry.typography, state.typography);
-          assert.equal(entry.highlight, 'rgb(214, 233, 250)');
+          assert.ok(entry.highlight.includes('rgb(214, 233, 250)'));
         }
+        assert.equal((await highlightPixels(page)).readingColorPixels, 0);
 
         metrics = await isolatedValue(
           'globalThis.__KANJIPEDIA_KANJI_METRICS__',
@@ -282,11 +284,12 @@ try {
         const first = page.locator('a[data-kanjipedia-kanji]').first();
 
         await first.hover();
-        assert.equal(
-          await first.evaluate(
-            (node) => getComputedStyle(node).backgroundColor,
-          ),
-          'rgb(190, 218, 243)',
+        assert.ok(
+          (
+            await first.evaluate(
+              (node) => getComputedStyle(node, '::before').backgroundImage,
+            )
+          ).includes('rgb(190, 218, 243)'),
         );
         await page.mouse.move(1099, 799);
         await first.focus();
@@ -295,13 +298,17 @@ try {
           await page.evaluate(() => document.activeElement.textContent),
           '旋',
         );
-        assert.equal(
-          await page
-            .locator('a[data-kanjipedia-kanji]')
-            .nth(1)
-            .evaluate((node) => getComputedStyle(node).outlineStyle),
-          'solid',
+        assert.ok(
+          (
+            await page
+              .locator('a[data-kanjipedia-kanji]')
+              .nth(1)
+              .evaluate(
+                (node) => getComputedStyle(node, '::before').backgroundImage,
+              )
+          ).includes('rgb(78, 124, 166)'),
         );
+        assert.equal((await highlightPixels(page)).readingColorPixels, 0);
         await page.keyboard.press('Shift+Tab');
         assert.equal(
           await page.evaluate(() => document.activeElement.textContent),

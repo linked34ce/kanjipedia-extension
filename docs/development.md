@@ -29,7 +29,7 @@ npm run test:browser
 
 テスト自体は外部サイトへアクセスしません。ブラウザのインストールは初回のみダウンロードが必要です。ブラウザテストは合成データを一時フォルダーにビルドして本物のMV3拡張として読み込み、通信を遮断したページで比較します。結果と比較画像は `artifacts/` に出力します。普段のChromeプロファイルは使用しません。
 
-`npm run test:browser`は下つき・言葉大見出しの通常文字・標準字体画像を検証します。`node tests/browser-kotoba.js --evidence`は少数調査で保存した螺旋HTML・4つのCSSをハッシュ検証して再利用します。画像の2例は`node tests/browser-images.js --evidence`で保存HTML/CSSを検証します。画像応答は合成SVGに差し替え、元の画像URL・要素・属性・レイアウト・操作を確認します。サイトのスクリプトを除き、外部通信を遮断した状態で検証するため、実サイトでの手動確認とは区別します。`--extension DIR`でビルド済みの配布フォルダーも検証できます。
+`npm run test:browser`は下つき・言葉大見出しの通常文字・標準字体画像を検証します。`node tests/browser-kotoba.js --evidence`は少数調査で保存した螺旋HTML・4つのCSSをハッシュ検証して再利用します。画像の2例は`node tests/browser-images.js --evidence`で保存HTML/CSSを検証します。画像応答は白背景・黒字形の不透明な合成PNGに差し替え、元の画像URL・要素・属性・レイアウト・操作と、描画画素での色の合成・読みへの重なりを確認します。サイトのスクリプトを除き、外部通信を遮断した状態で検証するため、実サイトでの手動確認とは区別します。`--extension DIR`でビルド済みの配布フォルダーも検証できます。
 
 期待値の独立性、異常系・保存障害の確認方法、対象別の検証範囲は [テストの方針と全体点検](testing.md) を参照してください。ブラウザ試験は受入例の期待リンクを固定しています。別の受入例では `node tests/browser.js --input FILE --html HTML_FILE --expected EXPECTED_JSON` として、仕様や確認済み資料から用意した `{ text, href }` の配列を渡します。一時フォルダーとブラウザプロファイルは終了時に削除します。
 

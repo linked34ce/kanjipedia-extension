@@ -7,6 +7,7 @@ import { JSDOM } from 'jsdom';
 import { buildExtension } from '../scripts/build.js';
 import { root } from '../scripts/dictionary.js';
 import { hash, readJSON, writeJSON } from '../collector/store.js';
+import { highlightPixels } from './helpers/highlight.js';
 
 const origin = 'https://www.kanjipedia.jp';
 const evidence = process.argv.includes('--evidence');
@@ -27,10 +28,14 @@ const cases = [
     suffix: '',
   },
 ];
-// 配布対象の字体画像は複製せず、形状・読込み回数の検証には合成画像を使う。
-const placeholder =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60"><rect width="60" height="60" fill="white"/><path d="M10 15H50M30 5V55M10 45H50" stroke="black" stroke-width="3"/></svg>';
 
+function assertPixel(actual, expected) {
+  // 乗算合成の描画で生じる1階調までの丸め差を許容する。
+  assert.ok(
+    actual.every((value, index) => Math.abs(value - expected[index]) <= 1),
+    `画素の色が一致する: 実際=${actual} 期待=${expected}`,
+  );
+}
 async function saved(url) {
   const id = hash(url);
   const meta = await readJSON(path.join(root, '.local/survey', `${id}.json`));
@@ -105,6 +110,33 @@ try {
         errors = [],
         observations = [];
 
+      // 実画像を複製せず、白背景・黒字形の不透明PNGで合成を確認する。
+      const raster = await context.newPage();
+      const png = await raster.evaluate(() => {
+        const canvas = document.createElement('canvas');
+
+        canvas.width = canvas.height = 60;
+        const context = canvas.getContext('2d', { alpha: false });
+
+        context.fillStyle = 'white';
+        context.fillRect(0, 0, 60, 60);
+        context.strokeStyle = 'black';
+        context.lineWidth = 3;
+        context.beginPath();
+        context.moveTo(10, 15);
+        context.lineTo(50, 15);
+        context.moveTo(30, 5);
+        context.lineTo(30, 55);
+        context.moveTo(10, 45);
+        context.lineTo(50, 45);
+        context.stroke();
+
+        return canvas.toDataURL('image/png').split(',')[1];
+      });
+      const placeholder = Buffer.from(png, 'base64');
+
+      await raster.close();
+
       await context.route('**/*', (route) => {
         const url = route.request().url();
 
@@ -126,7 +158,7 @@ try {
         if (url.startsWith(`${origin}/common/images/kanji/`))
           return route.fulfill({
             status: 200,
-            contentType: 'image/svg+xml',
+            contentType: 'image/png',
             body: placeholder,
           });
         if (cases.some((entry) => `${origin}${entry.target}` === url))
@@ -214,6 +246,16 @@ try {
           };
         });
         const initialRequests = [...requests].sort();
+        const pixels = await highlightPixels(page);
+
+        assert.equal(pixels.readingColorPixels, 0);
+        for (const image of pixels.images) {
+          assertPixel(
+            image.background,
+            enabled ? [214, 233, 250] : [255, 255, 255],
+          );
+          assert.ok(image.blackPixels > 0);
+        }
 
         assert.equal(state.sameNodes, true);
         assert.equal(state.events, state.images.length);
@@ -263,11 +305,13 @@ try {
           const link = page.locator('a[data-kanjipedia-image]');
 
           await link.hover();
+          const hover = await highlightPixels(page);
+
+          assert.equal(hover.readingColorPixels, 0);
+          assertPixel(hover.images[0].background, [190, 218, 243]);
           assert.equal(
-            await link
-              .locator('img')
-              .evaluate((node) => getComputedStyle(node).outlineColor),
-            'rgb(190, 218, 243)',
+            hover.images[0].blackPixels,
+            pixels.images[0].blackPixels,
           );
           const pageCount = context.pages().length;
           await Promise.all([
@@ -286,12 +330,11 @@ try {
             ),
             '1',
           );
-          assert.equal(
-            await page
-              .locator('a[data-kanjipedia-image]')
-              .evaluate((node) => getComputedStyle(node).outlineStyle),
-            'solid',
-          );
+          const focus = await highlightPixels(page);
+
+          assert.equal(focus.readingColorPixels, 0);
+          assertPixel(focus.images[0].background, [190, 218, 243]);
+          assertPixel(focus.images[0].edge, [78, 124, 166]);
           await Promise.all([
             page.waitForURL(`${origin}${item.target}`),
             page.keyboard.press('Enter'),
@@ -299,7 +342,7 @@ try {
           assert.equal(context.pages().length, pageCount);
         }
 
-        observations.push({ state, requests: initialRequests });
+        observations.push({ state, pixels, requests: initialRequests });
         await page.close();
       }
 
@@ -316,6 +359,11 @@ try {
     enabled = await check(true);
 
   for (let i = 0; i < cases.length; i++) {
+    assert.deepEqual(
+      enabled.observations[i].pixels.images.map((image) => image.blackPixels),
+      baseline.observations[i].pixels.images.map((image) => image.blackPixels),
+      '画像の黒い字形を保持する',
+    );
     for (const key of [
       'text',
       'height',
@@ -339,7 +387,7 @@ try {
   const report = {
     build,
     evidence,
-    imageResponse: 'synthetic SVG; original font image not downloaded',
+    imageResponse: 'opaque synthetic PNG; original font image not downloaded',
     baseline,
     enabled,
     addedHTTP: 0,

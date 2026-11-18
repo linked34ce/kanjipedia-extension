@@ -1,7 +1,6 @@
 /* サイトの書体と余白を保ち、追加リンクを強調する。 */
 p[data-kanjipedia-shitatsuki='1'] > a[href],
 #kotobaArea > p > a[data-kanjipedia-kanji='1'] {
-  background-color: #d6e9fa;
   border-radius: 2px;
   text-decoration-line: underline;
   text-decoration-color: #729ac0;
@@ -10,34 +9,76 @@ p[data-kanjipedia-shitatsuki='1'] > a[href],
   box-decoration-break: clone;
 }
 
+p[data-kanjipedia-shitatsuki='1'] > a[href] {
+  background-color: #d6e9fa;
+}
+
 p[data-kanjipedia-shitatsuki='1'] > a[href]:hover,
-p[data-kanjipedia-shitatsuki='1'] > a[href]:focus-visible,
-#kotobaArea > p > a[data-kanjipedia-kanji='1']:hover,
-#kotobaArea > p > a[data-kanjipedia-kanji='1']:focus-visible {
+p[data-kanjipedia-shitatsuki='1'] > a[href]:focus-visible {
   background-color: #bedaf3;
 }
 
-p[data-kanjipedia-shitatsuki='1'] > a[href]:focus-visible,
+#kotobaArea > p > a[data-kanjipedia-kanji='1']:hover,
 #kotobaArea > p > a[data-kanjipedia-kanji='1']:focus-visible {
+  --kanjipedia-highlight: #bedaf3;
+}
+
+p[data-kanjipedia-shitatsuki='1'] > a[href]:focus-visible {
   outline: 2px solid #4e7ca6;
   outline-offset: 2px;
 }
 
-/* 大見出しの字形・行高・文字色を親から引き継ぐ。字間の余白は加えない。 */
+/* 大見出しの字形・行高・文字色を親から引き継ぐ。 */
 #kotobaArea > p > a[data-kanjipedia-kanji='1'] {
+  --kanjipedia-highlight: #d6e9fa;
+  --kanjipedia-fill: linear-gradient(
+    to bottom,
+    var(--kanjipedia-highlight) calc(100% - 1em / 12),
+    #729ac0 0
+  );
+
+  position: relative;
+  isolation: isolate;
   font: inherit;
   color: inherit;
   letter-spacing: inherit;
   vertical-align: baseline;
+  /* 画像にも同じ位置・太さの下線を描く。 */
+  text-decoration-line: none;
 }
 
-/* 不透明な背景の標準字体画像も、寸法を変えずにリンクと分かるようにする。 */
+/* 字間を背景幅に含めず左右に同じ余白を取り、上下の余白を調整する。 */
+#kotobaArea > p > a[data-kanjipedia-kanji='1']::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  left: -0.05em;
+  top: calc(50% - 0.045em);
+  width: 1.1em;
+  height: 1.09em;
+  transform: translateY(-50%);
+  border-radius: 2px;
+  background-image: var(--kanjipedia-fill);
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+/* フォーカス枠も字の高さに収め、下段の読み仮名へはみ出させない。 */
+#kotobaArea > p > a[data-kanjipedia-kanji='1']:focus-visible {
+  outline: none;
+}
+
+#kotobaArea > p > a[data-kanjipedia-kanji='1']:focus-visible::before {
+  background-image: var(--kanjipedia-fill), linear-gradient(#4e7ca6, #4e7ca6);
+  background-size:
+    calc(100% - 4px) calc(100% - 4px),
+    100% 100%;
+}
+
+/* 白背景を下のハイライトになじませ、黒い字形は保つ。 */
 #kotobaArea > p > a[data-kanjipedia-image='1'] > img {
-  outline: 2px solid #d6e9fa;
-  outline-offset: 0;
-}
-
-#kotobaArea > p > a[data-kanjipedia-image='1']:hover > img,
-#kotobaArea > p > a[data-kanjipedia-image='1']:focus-visible > img {
-  outline-color: #bedaf3;
+  mix-blend-mode: multiply;
+  /* サイト共通の画像ホバーによる減光を、このリンク内だけ抑える。 */
+  opacity: 1;
 }

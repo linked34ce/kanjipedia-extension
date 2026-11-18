@@ -25,7 +25,11 @@ export default defineConfig([
     languageOptions: { globals: globals.node },
   },
   {
-    files: ['extension/*source.js', 'tests/browser*.js'],
+    files: [
+      'extension/*source.js',
+      'tests/browser*.js',
+      'tests/helpers/highlight.js',
+    ],
     languageOptions: { globals: globals.browser },
   },
   {
