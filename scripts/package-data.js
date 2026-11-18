@@ -103,7 +103,11 @@ function kanjiCollectionSummary(source) {
       if (
         source.countPolicy === 'listed-rows' &&
         (prefix.consistent
-          ? prefix.actualTotal !== prefix.rows ||
+          ? !Number.isSafeInteger(prefix.actualTotal) ||
+            !Number.isSafeInteger(prefix.total) ||
+            !Number.isSafeInteger(prefix.pages) ||
+            prefix.pages < 1 ||
+            prefix.actualTotal !== prefix.rows ||
             prefix.uniqueURLs !== prefix.rows ||
             prefix.duplicateRows !== 0 ||
             prefix.missingPages.length !== 0 ||

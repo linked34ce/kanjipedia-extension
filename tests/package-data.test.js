@@ -109,6 +109,9 @@ test('実件数を採用した漢字manifestの表示件数と符号付き差を
 
   for (const patch of [
     { actualTotal: 5 },
+    { actualTotal: null, rows: null, uniqueURLs: null },
+    { total: null, countDifference: 1 },
+    { pages: null },
     { countDifference: 4 },
     { countDifference: '-4' },
     { missingPages: [1] },
