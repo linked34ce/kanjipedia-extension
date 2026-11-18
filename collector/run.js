@@ -173,7 +173,7 @@ export function acceptPage(run, job, parsed) {
     throw new Stop('Result total changed; create a new run');
 
   const lastPage =
-    parsed.page < parsed.lastPage
+    run.kind !== 'kanji' && parsed.page < parsed.lastPage
       ? Math.max(parsed.lastPage, Math.ceil(parsed.total / parsed.rowCount))
       : parsed.lastPage;
 
@@ -222,7 +222,7 @@ export function acceptPage(run, job, parsed) {
   if (!current.missingPages.length && !current.consistent) {
     job.state = 'failed';
 
-    throw new Stop('Page rows/unique URLs do not account for total');
+    throw new Stop('Page rows/unique URLs are inconsistent');
   }
 
   if (report.conflicts.length) {
@@ -366,6 +366,19 @@ export function reportRun(run) {
           (page) => !done.some((j) => j.page === page),
         )
       : [1];
+    const pageSize = done.find((job) => job.page < pages)?.parsed.rowCount;
+    const listedConsistent =
+      !missingPages.length &&
+      rows === uniqueURLs &&
+      paths.length === rows &&
+      done.every(
+        (job) =>
+          job.page <= pages &&
+          (pageSize === undefined ||
+            (job.page < pages
+              ? job.parsed.rowCount === pageSize
+              : job.parsed.rowCount > 0 && job.parsed.rowCount <= pageSize)),
+      );
 
     return {
       ...plan,
@@ -394,9 +407,14 @@ export function reportRun(run) {
               .filter((job) => !job.bodyFile)
               .map((job) => job.page)
               .sort((a, b) => a - b),
+            actualTotal: listedConsistent ? rows : null,
+            countDifference: listedConsistent ? rows - total : null,
           }
         : {}),
-      verification: !missingPages.length ? 'verified' : 'unconfirmed',
+      verification:
+        !missingPages.length && (run.kind !== 'kanji' || listedConsistent)
+          ? 'verified'
+          : 'unconfirmed',
       total,
       pages,
       rows,
@@ -405,8 +423,9 @@ export function reportRun(run) {
       missingPages,
       consistent:
         total !== null &&
-        rows === total &&
-        uniqueURLs === total &&
+        (run.kind === 'kanji'
+          ? listedConsistent
+          : rows === total && uniqueURLs === total) &&
         done.every(
           (j) => j.parsed.total === total && j.parsed.lastPage === pages,
         ),
@@ -445,6 +464,7 @@ export function reportRun(run) {
 
   return {
     runId: run.runId,
+    ...(run.kind === 'kanji' ? { countPolicy: 'listed-rows' } : {}),
     complete:
       prefixes.length > 0 &&
       prefixes.every((p) => !p.missingPages.length && p.consistent) &&

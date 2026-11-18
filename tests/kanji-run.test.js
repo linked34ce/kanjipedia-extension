@@ -201,24 +201,24 @@ for (const [label, second, reason] of [
   ],
   ['反復ページ', kanjiSearchFixture({ total: 3, last: 3, page: 2 }), /反復/],
   [
-    '不足した総行数',
+    '末尾ページの行数超過',
     kanjiSearchFixture({
-      total: 4,
+      total: 3,
       last: 2,
       page: 2,
-      rows: kanjiRow('阿', '0000002900'),
+      rows: kanjiRow('阿', '0000002900') + kanjiRow('亞', '0000000100'),
     }),
-    /account for total/,
+    /are inconsistent/,
   ],
 ])
   test(`漢字検索の${label}を検出して完成世代を出力しない`, async (t) => {
     const directory = await temporaryDirectory(t);
     const first =
-      label === '不足した総行数'
+      label === '末尾ページの行数超過'
         ? kanjiSearchFixture({
-            total: 4,
+            total: 3,
             last: 2,
-            rows: kanjiRow() + kanjiRow('<img>', '0000000001'),
+            rows: kanjiRow(),
           })
         : kanjiSearchFixture({ total: 3, last: 3 });
     const { gate, requests } = fakeGate([first, second]);
@@ -229,8 +229,52 @@ for (const [label, second, reason] of [
     assert.equal(saved.complete, false);
     assert.equal(
       reportRun(saved).prefixes[0].observedRows,
-      label === '不足した総行数' ? 3 : 2,
+      label === '末尾ページの行数超過' ? 3 : 2,
     );
+  });
+
+for (const total of [1, 4, 999])
+  test(`表示${total}件でも実3行・2ページを採用し、差を保存してオフライン再解析する`, async (t) => {
+    const directory = await temporaryDirectory(t);
+    const run = runFor();
+    const { gate, requests } = fakeGate([
+      kanjiSearchFixture({
+        total,
+        last: 2,
+        rows: kanjiRow() + kanjiRow('阿', '0000002900'),
+      }),
+      kanjiSearchFixture({
+        total,
+        last: 2,
+        page: 2,
+        rows: kanjiRow('<img>', '0000000100'),
+      }),
+    ]);
+    const report = await processRun(run, directory, gate);
+
+    assert.equal(report.complete, true);
+    assert.equal(requests.length, 3);
+    assert.equal(report.unresolved, 1);
+    assert.equal(report.prefixes[0].actualTotal, 3);
+    assert.equal(report.prefixes[0].total, total);
+    assert.equal(report.prefixes[0].countDifference, 3 - total);
+    assert.equal(report.prefixes[0].uniqueURLs, 3);
+    assert.deepEqual(
+      run.queue.map((job) => job.page),
+      [1, 2],
+    );
+
+    const saved = await readJSON(path.join(directory, 'run.json'));
+    const reparsed = await processRun(saved, directory, null, {
+      reparse: true,
+    });
+
+    assert.deepEqual(reparsed.prefixes, report.prefixes);
+    const exported = await exportRun(saved, path.join(directory, 'output'));
+
+    assert.equal(exported.countPolicy, 'listed-rows');
+    assert.equal(exported.prefixes[0].countDifference, 3 - total);
+    assert.equal(exported.complete, true);
   });
 
 test('基準辞書と検索結果の同じ文字の別URLを保持し、曖昧数を報告する', async (t) => {

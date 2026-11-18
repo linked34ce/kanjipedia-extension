@@ -8,6 +8,8 @@ GitHub向けの対応表は `data/published/`、その対応表から生成し�
 
 漢字対応表の公開スナップショットは独立した`data/kanji/published/`、生成物は`extension/kanji-data.js`と`extension/kotoba.js`です。MV3は漢字ページで下つき用、言葉ページで漢字見出し用のデータJS・処理JSだけを読み込みます。共通CSS以外をページ間で初期化しません。追加権限・通信・service workerはありません。
 
+漢字の読み検索は、表示件数ではなく一覧の実際の行数と固有URL数を採用します。ページ数はページャーで決め、表示との差はmanifestに記録します。受入条件・意味・既存runの再解析は[漢字検索の件数方針](kanji-count-policy.md)を参照してください。言葉検索の件数照合は変更しません。
+
 漢字辞書のschemaVersion 2は通常文字の`entries`と標準字体画像識別子の`images`を独立して保持します。schemaVersion 1も読み込めます。画像の収集・URL検証・元のimgを保つリンク化の契約は[標準字体画像の漢字リンク](kanji-images.md)を参照してください。`node collector/cli.js reparse-kanji --run RUN_ID --accepted-only`は受入済みページだけをオフライン再解析し、失敗・未受入ページを維持します。解析器更新後に部分辞書を更新する用途で使い、未完了なら従来どおり終了コード2となります。
 
 ## 環境とオフライン検証

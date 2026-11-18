@@ -10,6 +10,13 @@ import { safeKanjiPath } from '../shared/kanji.js';
 function kanjiCollectionSummary(source) {
   const result = {};
 
+  if (source.countPolicy !== undefined) {
+    if (source.countPolicy !== 'listed-rows')
+      throw new Error('漢字manifestの件数採用方針が不正です');
+
+    result.countPolicy = source.countPolicy;
+  }
+
   if (
     (source.schemaVersion !== undefined &&
       ![1, 2].includes(source.schemaVersion)) ||
@@ -82,6 +89,29 @@ function kanjiCollectionSummary(source) {
         )
           throw new Error('漢字manifestの未受入ページが不正です');
 
+      if (
+        (prefix.actualTotal !== undefined &&
+          prefix.actualTotal !== null &&
+          (!Number.isSafeInteger(prefix.actualTotal) ||
+            prefix.actualTotal < 0)) ||
+        (prefix.countDifference !== undefined &&
+          prefix.countDifference !== null &&
+          !Number.isSafeInteger(prefix.countDifference))
+      )
+        throw new Error('漢字manifestの実件数または表示との差が不正です');
+
+      if (
+        source.countPolicy === 'listed-rows' &&
+        (prefix.consistent
+          ? prefix.actualTotal !== prefix.rows ||
+            prefix.uniqueURLs !== prefix.rows ||
+            prefix.duplicateRows !== 0 ||
+            prefix.missingPages.length !== 0 ||
+            prefix.countDifference !== prefix.rows - prefix.total
+          : prefix.actualTotal !== null || prefix.countDifference !== null)
+      )
+        throw new Error('漢字manifestの実件数と収集状態が一致しません');
+
       return Object.fromEntries(
         [
           'prefix',
@@ -101,6 +131,8 @@ function kanjiCollectionSummary(source) {
           'observedUnresolved',
           'failedPages',
           'unfetchedPages',
+          'actualTotal',
+          'countDifference',
         ].map((key) => [key, prefix[key]]),
       );
     });

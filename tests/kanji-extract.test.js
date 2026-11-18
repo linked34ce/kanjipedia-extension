@@ -133,9 +133,12 @@ for (const [label, html, reason] of [
     /現在ページ/,
   ],
   [
-    '件数と最終ページの不整合',
-    kanjiSearchFixture({ total: 3, last: 2 }),
-    /ページャー/,
+    '最終ページの根拠欠落',
+    kanjiSearchFixture({ total: 3, last: 2 }).replace(
+      'rel="last"',
+      'rel="next"',
+    ),
+    /最終ページ/,
   ],
 ])
   test(`漢字検索の${label}で抽出を止める`, () => {
@@ -144,3 +147,40 @@ for (const [label, html, reason] of [
       reason,
     );
   });
+
+test('表示件数より多い行も数え、ページ数は表示件数ではなくページャーで決める', () => {
+  const parsed = extractKanjiReading(
+    kanjiSearchFixture({
+      total: 1,
+      last: 2,
+      rows: kanjiRow() + kanjiRow('阿', '0000002900'),
+    }),
+    { prefix: 'あ', page: 1 },
+  );
+
+  assert.equal(parsed.total, 1);
+  assert.equal(parsed.rowCount, 2);
+  assert.equal(parsed.lastPage, 2);
+
+  const single = extractKanjiReading(
+    kanjiSearchFixture({ total: 999 }).replace(
+      /<div class="pagerSection">.*<\/div>/s,
+      '',
+    ),
+    { prefix: 'あ', page: 1 },
+  );
+
+  assert.equal(single.lastPage, 1);
+  assert.equal(single.rowCount, 1);
+});
+
+test('表示0件でも一覧があれば実際の行を数え、正常な0件メッセージと区別する', () => {
+  const parsed = extractKanjiReading(
+    kanjiSearchFixture().replace('漢字一字：1件', '漢字一字：0件'),
+    { prefix: 'あ', page: 1 },
+  );
+
+  assert.equal(parsed.total, 0);
+  assert.equal(parsed.rowCount, 1);
+  assert.equal(parsed.records[0].path, '/kanji/0000000500');
+});

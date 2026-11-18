@@ -6,7 +6,7 @@ import {
   glyphImageKey,
 } from '../shared/kanji.js';
 
-export const KANJI_READING_PARSER_VERSION = '1.1.0';
+export const KANJI_READING_PARSER_VERSION = '1.2.0';
 
 export function kanjiReadingURL(prefix, page = 1, explicitFirst = false) {
   if (
@@ -90,7 +90,7 @@ export function extractKanjiReading(html, { prefix, page, ...source }) {
     if (!Number.isSafeInteger(total) || total > 1_000_000)
       throw new Error('漢字検索の件数が範囲外です');
 
-    if (total === 0) {
+    if (!lists.length) {
       const empty = document.querySelectorAll('p.searchHit0');
 
       if (
@@ -119,15 +119,10 @@ export function extractKanjiReading(html, { prefix, page, ...source }) {
 
     const rows = [...lists[0].children];
 
-    if (
-      !rows.length ||
-      rows.length > total ||
-      rows.some((node) => node.tagName !== 'LI')
-    )
+    if (!rows.length || rows.some((node) => node.tagName !== 'LI'))
       throw new Error('漢字検索の行数または行構造が不正です');
 
-    const single =
-      page === 1 && rows.length === total && !links.length && !currents.length;
+    const single = page === 1 && !links.length && !currents.length;
 
     if (
       (!currents.length && !single) ||
@@ -138,22 +133,17 @@ export function extractKanjiReading(html, { prefix, page, ...source }) {
     const linkedPages = links.map((node) =>
       kanjiReadingPage(node.getAttribute('href'), prefix),
     );
-    let lastPage = Math.max(page, ...linkedPages);
+    // 表示件数からページを推定せず、実際のページャーで範囲を決める。
+    const lastPage = Math.max(page, ...linkedPages);
+    const declared = links
+      .filter((node) => node.rel === 'last')
+      .map((node) => kanjiReadingPage(node.getAttribute('href'), prefix));
 
-    if (page === 1) {
-      const inferred = Math.ceil(total / rows.length);
-      const declared = links
-        .filter((node) => node.rel === 'last')
-        .map((node) => kanjiReadingPage(node.getAttribute('href'), prefix));
-
-      if (
-        declared.some((value) => value !== inferred) ||
-        (!links.length && inferred !== 1)
-      )
-        throw new Error('漢字検索のページャーと件数が一致しません');
-
-      lastPage = Math.max(lastPage, inferred);
-    }
+    if (
+      declared.some((value) => value !== lastPage) ||
+      (page < lastPage && !declared.length)
+    )
+      throw new Error('漢字検索の最終ページが確認できません');
 
     if (lastPage > 100_000 || page > lastPage)
       throw new Error('漢字検索のページ範囲が不正です');

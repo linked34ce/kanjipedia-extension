@@ -64,6 +64,63 @@ async function packageInput(t) {
   return { temporary, input, manifest, kanjiInput };
 }
 
+test('実件数を採用した漢字manifestの表示件数と符号付き差を公開し、不整合は拒否する', async (t) => {
+  const { temporary, input, kanjiInput } = await packageInput(t);
+  const sourceFile = path.join(path.dirname(kanjiInput), 'manifest.json');
+  const source = await readJSON(sourceFile);
+  const prefix = {
+    prefix: 'あ',
+    verification: 'verified',
+    total: 5,
+    actualTotal: 1,
+    countDifference: -4,
+    pages: 1,
+    rows: 1,
+    uniqueURLs: 1,
+    duplicateRows: 0,
+    missingPages: [],
+    consistent: true,
+    unresolved: 0,
+  };
+
+  Object.assign(source, {
+    complete: true,
+    countPolicy: 'listed-rows',
+    prefixes: [prefix],
+  });
+  source.coverage.kind = 'reading-prefixes';
+  await writeJSON(sourceFile, source);
+  const options = {
+    directory: path.join(temporary, 'published'),
+    kanjiDirectory: path.join(temporary, 'kanji-published'),
+    extensionOutput: path.join(temporary, 'extension'),
+    kanjiInput,
+  };
+
+  await packageData(input, options);
+  const publicFile = path.join(options.kanjiDirectory, 'manifest.json');
+  const before = await fs.readFile(publicFile);
+  const published = JSON.parse(before);
+
+  assert.equal(published.countPolicy, 'listed-rows');
+  assert.equal(published.prefixes[0].total, 5);
+  assert.equal(published.prefixes[0].actualTotal, 1);
+  assert.equal(published.prefixes[0].countDifference, -4);
+
+  for (const patch of [
+    { actualTotal: 5 },
+    { countDifference: 4 },
+    { countDifference: '-4' },
+    { missingPages: [1] },
+    { duplicateRows: 1 },
+  ]) {
+    source.prefixes = [{ ...prefix, ...patch }];
+    await writeJSON(sourceFile, source);
+    await assert.rejects(packageData(input, options), /実件数/);
+    assert.deepEqual(await fs.readFile(publicFile), before);
+  }
+});
+
 test('GitHub向けパッケージは対応表と収集範囲だけを公開し、生の証跡を含めない', async (t) => {
   const { temporary, input, manifest, kanjiInput } = await packageInput(t);
 
