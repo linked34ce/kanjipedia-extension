@@ -7,6 +7,10 @@ import { publicCoverageAudit } from '../shared/kanji-coverage.js';
 import { auditGradeReference } from '../scripts/audit-grade-reference.js';
 import { auditSupplementLists } from './kanji-supplement.js';
 import {
+  validateKanjiAliases,
+  mergeKanjiAliases,
+} from '../shared/kanji-aliases.js';
+import {
   referenceTarget,
   verifyReferenceEvidence,
 } from './kanji-reference-targets.js';
@@ -20,9 +24,16 @@ export async function enrichCoverageAudit(run, local) {
       .flatMap((j) => j.parsed.records),
   ]);
   const dictionarySha256 = hash(`${JSON.stringify(dictionary, null, 2)}\n`);
+  const aliases = run.aliases
+    ? validateKanjiAliases(run.aliases, dictionary)
+    : undefined;
+  const aliasesSha256 = aliases
+    ? hash(`${JSON.stringify(aliases, null, 2)}\n`)
+    : undefined;
+  const effectiveDictionary = mergeKanjiAliases(dictionary, aliases);
   const supplement = await auditSupplementLists({
     local,
-    dictionary,
+    dictionary: effectiveDictionary,
     dictionarySha256,
   });
   const index = await readJSON(
@@ -124,7 +135,7 @@ export async function enrichCoverageAudit(run, local) {
       unresolvedItems:
         supplement.groups[0].unmapped.length +
         supplement.groups[1].unmapped.length,
-      note: '利用者指定の非公式1級・準1級一覧をUnicodeキーで照合済み。未対応には画像・別字体等も含まれ、親字の取得漏れとは断定しない。',
+      note: '利用者指定の非公式1級・準1級一覧を、採用済み別表記を含むUnicodeキーで照合。未対応を親字の取得漏れとは断定しない。',
     },
     {
       scope: 'variant-spellings',
@@ -134,7 +145,7 @@ export async function enrichCoverageAudit(run, local) {
       matchedItems: matchedReferences,
       unresolvedItems:
         summary.oldURLs + summary.variantURLs - matchedReferences,
-      note: `索引の添字と転送先で${matchedReferences}件の参照を照合。全記事の異体字欄・許容字体の点検と表記の採用は未完了。`,
+      note: `索引の添字と転送先で${matchedReferences}件の参照を照合。別表記${Object.keys(aliases?.entries ?? {}).length}文字を採用。索引画像・全記事の異体字欄・許容字体の確認は未完了。`,
     },
     {
       scope: 'ivs',
@@ -149,12 +160,19 @@ export async function enrichCoverageAudit(run, local) {
       ? ['総画数索引と読み検索の親字URL差分']
       : []),
     '利用者指定の1級・準1級一覧にある未対応表記の確認・採用',
-    '索引で確認した旧字・別表記の辞書への採用',
+    '未採用の索引画像・別表記の確認と辞書への採用',
     '索引外の異体字・許容字体・IVSの網羅性',
   ];
   const audit = publicCoverageAudit(
-    { dictionarySha256, checkedAt: new Date().toISOString(), checks, missing },
+    {
+      dictionarySha256,
+      ...(aliasesSha256 ? { aliasesSha256 } : {}),
+      checkedAt: new Date().toISOString(),
+      checks,
+      missing,
+    },
     dictionarySha256,
+    aliasesSha256,
   );
   run.coverageAudit = audit;
   return audit;

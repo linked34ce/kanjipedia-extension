@@ -6,6 +6,10 @@ import { Stop, scheduleRetry } from './http.js';
 import { validateDictionary } from '../scripts/dictionary.js';
 import { validateKanjiContexts } from '../shared/kanji-contexts.js';
 import {
+  validateKanjiAliases,
+  mergeKanjiAliases,
+} from '../shared/kanji-aliases.js';
+import {
   runAdapter,
   baseRecords,
   kanjiManifestDetails,
@@ -630,9 +634,17 @@ export async function exportRun(run, outputRoot, { partial = false } = {}) {
 
   await validateDictionary(dictionary, adapter.validation);
 
+  const aliases =
+    run.kind === 'kanji' && run.aliases
+      ? validateKanjiAliases(run.aliases, dictionary)
+      : null;
+  const aliasesBody = aliases ? `${JSON.stringify(aliases, null, 2)}\n` : null;
+  const effectiveDictionary = aliases
+    ? mergeKanjiAliases(dictionary, aliases)
+    : dictionary;
   const contextsBody =
     run.kind === 'kanji' && run.contexts
-      ? `${JSON.stringify(validateKanjiContexts(run.contexts, dictionary), null, 2)}\n`
+      ? `${JSON.stringify(validateKanjiContexts(run.contexts, effectiveDictionary), null, 2)}\n`
       : null;
 
   const body = `${JSON.stringify(dictionary, null, 2)}\n`;
@@ -664,12 +676,21 @@ export async function exportRun(run, outputRoot, { partial = false } = {}) {
           contextRecords: run.contexts.entries.length,
         }
       : {}),
+    ...(aliasesBody
+      ? {
+          aliasesSha256: hash(aliasesBody),
+          aliasCharacters: Object.keys(aliases.entries).length,
+        }
+      : {}),
   };
 
   await atomicWrite(path.join(directory, 'dictionary.json'), body);
   if (contextsBody)
     await atomicWrite(path.join(directory, 'contexts.json'), contextsBody);
   else await fs.rm(path.join(directory, 'contexts.json'), { force: true });
+  if (aliasesBody)
+    await atomicWrite(path.join(directory, 'aliases.json'), aliasesBody);
+  else await fs.rm(path.join(directory, 'aliases.json'), { force: true });
   await writeJSON(path.join(directory, 'manifest.json'), manifest);
 
   // 辞書とmanifestの保存が確定するまで、完成世代への参照を更新しない。

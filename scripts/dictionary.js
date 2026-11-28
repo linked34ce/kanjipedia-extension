@@ -6,6 +6,10 @@ import { hash, readJSON } from '../collector/store.js';
 import { isKanjiGrapheme, isGlyphImageKey } from '../shared/kanji.js';
 import { validateKanjiContexts } from '../shared/kanji-contexts.js';
 import { publicCoverageAudit } from '../shared/kanji-coverage.js';
+import {
+  validateKanjiAliases,
+  mergeKanjiAliases,
+} from '../shared/kanji-aliases.js';
 
 export const root = fileURLToPath(new URL('../', import.meta.url));
 
@@ -87,11 +91,43 @@ export async function loadDictionary(input, options) {
   )
     throw new Error('漢字manifestのスキーマバージョンが一致しません');
 
-  if (options?.kanji) await loadKanjiContexts(input, dictionary);
+  let supplements;
+  if (options?.kanji) {
+    const aliases = await loadKanjiAliases(input, dictionary);
+    const effectiveDictionary = mergeKanjiAliases(
+      dictionary,
+      aliases.dictionary,
+    );
+    const contexts = await loadKanjiContexts(input, effectiveDictionary);
+    supplements = { aliases, effectiveDictionary, contexts };
+  }
   if (options?.kanji && manifest?.coverage?.audit)
-    publicCoverageAudit(manifest.coverage.audit, hash(body));
+    publicCoverageAudit(
+      manifest.coverage.audit,
+      hash(body),
+      manifest.aliasesSha256,
+    );
 
-  return { body, dictionary };
+  return { body, dictionary, ...supplements };
+}
+
+export async function loadKanjiAliases(input, dictionary) {
+  const directory = path.dirname(input),
+    manifest = await readJSON(path.join(directory, 'manifest.json'), {});
+  let body;
+  try {
+    body = await fs.readFile(path.join(directory, 'aliases.json'), 'utf8');
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+  if (body === undefined && manifest?.aliasesSha256 === undefined)
+    return { body: null, dictionary: { schemaVersion: 1, entries: {} } };
+  if (body === undefined || manifest?.aliasesSha256 !== hash(body))
+    throw new Error('別表記対応表のハッシュが一致しません');
+  return {
+    body,
+    dictionary: validateKanjiAliases(JSON.parse(body), dictionary),
+  };
 }
 
 export async function loadKanjiContexts(input, dictionary) {

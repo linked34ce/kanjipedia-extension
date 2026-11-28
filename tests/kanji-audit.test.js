@@ -194,6 +194,26 @@ test('検証要約は本文を公開せず、辞書変更後に過去の網羅�
   });
   assert.equal(changed.coverage.audit, undefined);
   assert(changed.coverage.missing.includes('配当漢字一覧の出典・版と集合照合'));
+
+  run.aliases = {
+    schemaVersion: 1,
+    entries: { 壹: [{ path: '/kanji/0000209400' }] },
+  };
+  const aliasesSha = hash(`${JSON.stringify(run.aliases, null, 2)}\n`);
+  assert.equal(
+    kanjiManifestDetails(run, report, dictionary).coverage.audit,
+    undefined,
+    '原本が同じでも別表記を変更したら古い検証結果を流用しない',
+  );
+  run.coverageAudit = { ...audit, aliasesSha256: aliasesSha };
+  assert.equal(
+    kanjiManifestDetails(run, report, dictionary).coverage.audit.aliasesSha256,
+    aliasesSha,
+  );
+  assert.throws(
+    () => publicCoverageAudit(run.coverageAudit, sha, 'b'.repeat(64)),
+    /ハッシュ/,
+  );
 });
 
 test('配当表の別字体は記事の異体字欄で確認し、本文での言及だけでは採用しない', () => {

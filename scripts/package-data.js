@@ -3,12 +3,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { buildExtension } from './build.js';
-import {
-  root,
-  validateDictionary,
-  loadDictionary,
-  loadKanjiContexts,
-} from './dictionary.js';
+import { root, validateDictionary, loadDictionary } from './dictionary.js';
 import { atomicWrite, hash, readJSON, writeJSON } from '../collector/store.js';
 import { safeKanjiPath } from '../shared/kanji.js';
 import { publicCoverageAudit } from '../shared/kanji-coverage.js';
@@ -269,7 +264,7 @@ export async function packageData(
     throw new Error('Source manifest hash mismatch');
 
   const kanji = await loadDictionary(kanjiInput, { kanji: true });
-  const contexts = await loadKanjiContexts(kanjiInput, kanji.dictionary);
+  const { contexts, aliases } = kanji;
   const kanjiSource = await readJSON(
     path.join(path.dirname(kanjiInput), 'manifest.json'),
   );
@@ -311,7 +306,13 @@ export async function packageData(
       missing: coverage.missing,
       pending: coverage.pending,
       ...(coverage.audit
-        ? { audit: publicCoverageAudit(coverage.audit, hash(kanji.body)) }
+        ? {
+            audit: publicCoverageAudit(
+              coverage.audit,
+              hash(kanji.body),
+              aliases.body ? hash(aliases.body) : undefined,
+            ),
+          }
         : {}),
     },
     dictionaryKeys: Object.keys(kanji.dictionary.entries).length,
@@ -322,6 +323,12 @@ export async function packageData(
       ? {
           contextsSha256: hash(contexts.body),
           contextRecords: contexts.dictionary.entries.length,
+        }
+      : {}),
+    ...(aliases.body
+      ? {
+          aliasesSha256: hash(aliases.body),
+          aliasCharacters: Object.keys(aliases.dictionary.entries).length,
         }
       : {}),
   };
@@ -354,6 +361,9 @@ export async function packageData(
       contexts.body,
     );
   else await fs.rm(path.join(kanjiDirectory, 'contexts.json'), { force: true });
+  if (aliases.body)
+    await atomicWrite(path.join(kanjiDirectory, 'aliases.json'), aliases.body);
+  else await fs.rm(path.join(kanjiDirectory, 'aliases.json'), { force: true });
   await writeJSON(path.join(kanjiDirectory, 'manifest.json'), kanjiManifest);
 
   return {

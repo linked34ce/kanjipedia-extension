@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { atomicWrite, hash } from '../collector/store.js';
-import { root, loadDictionary, loadKanjiContexts } from './dictionary.js';
+import { root, loadDictionary } from './dictionary.js';
 
 export { root, validateDictionary } from './dictionary.js';
 
@@ -14,7 +14,7 @@ export async function buildExtension({
 } = {}) {
   const { body, dictionary } = await loadDictionary(input);
   const kanji = await loadDictionary(kanjiInput, { kanji: true });
-  const contexts = await loadKanjiContexts(kanjiInput, kanji.dictionary);
+  const { contexts } = kanji;
 
   // 両辞書とバンドルを検証・生成してから既存の配布物へ書き込む。
   const bundles = await Promise.all(
@@ -51,7 +51,7 @@ export async function buildExtension({
   );
   await atomicWrite(
     path.join(output, 'kanji-data.js'),
-    `globalThis.__KANJIPEDIA_KANJI_DATA__ = JSON.parse(${serialize(kanji.dictionary)});\n` +
+    `globalThis.__KANJIPEDIA_KANJI_DATA__ = JSON.parse(${serialize(kanji.effectiveDictionary)});\n` +
       (contexts.body
         ? `globalThis.__KANJIPEDIA_KANJI_CONTEXTS__ = JSON.parse(${serialize(contexts.dictionary)});\n`
         : ''),
@@ -74,6 +74,8 @@ export async function buildExtension({
       sha256: hash(kanji.body),
       keys: Object.keys(kanji.dictionary.entries).length,
       imageKeys: Object.keys(kanji.dictionary.images ?? {}).length,
+      aliasKeys: Object.keys(kanji.aliases.dictionary.entries).length,
+      effectiveKeys: Object.keys(kanji.effectiveDictionary.entries).length,
     },
   };
 }

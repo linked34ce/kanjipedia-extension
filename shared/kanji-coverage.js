@@ -7,10 +7,12 @@ const scopes = new Set([
 ]);
 
 // 生証跡を持つローカル記録から、辞書ハッシュに結び付いた検証要約だけを公開する。
-export function publicCoverageAudit(value, dictionarySha256) {
+export function publicCoverageAudit(value, dictionarySha256, aliasesSha256) {
   if (
     !value ||
     value.dictionarySha256 !== dictionarySha256 ||
+    value.aliasesSha256 !== aliasesSha256 ||
+    (aliasesSha256 !== undefined && !/^[a-f0-9]{64}$/.test(aliasesSha256)) ||
     !/^[a-f0-9]{64}$/.test(dictionarySha256) ||
     typeof value.checkedAt !== 'string' ||
     !Number.isFinite(Date.parse(value.checkedAt)) ||
@@ -88,6 +90,7 @@ export function publicCoverageAudit(value, dictionarySha256) {
   });
   return {
     dictionarySha256,
+    ...(aliasesSha256 ? { aliasesSha256 } : {}),
     checkedAt: value.checkedAt,
     checks,
     missing: [...value.missing],

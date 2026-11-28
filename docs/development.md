@@ -244,6 +244,20 @@ node scripts/audit-grade-reference.js
 
 索引と配当表の照合後は`enrich-coverage-kanji --run RUN_ID`で保存証跡をオフライン検証してrunへ要約を付け、`export-kanji`と`package-data.js`で公開manifestへ反映します。`coverage.audit`は親字URL、2～10級、1級・準1級、別字体、IVSの判定を分けます。辞書のSHA-256に結び付け、`--base`から継承しても辞書が変わった世代では古い完了判定を公開しません。生HTML等は要約に含めません。
 
+### 確認済みの旧字・異体字の別表記
+
+親字の原本`dictionary.json`とは別に、同じディレクトリの`aliases.json`へ確認済みの表記と親字URLだけを保存します。manifestの`aliasesSha256`と検証し、基準世代の継承・出力・公開用パッケージ・拡張のビルドに含めます。画像や本文は含めません。ファイル欠落・未参照ファイル・ハッシュ不一致・未収集の親字URL・余分な項目を拒否します。原本に対する「同じURLの未説明の別字」の検査は維持します。
+
+```powershell
+node collector/cli.js enrich-aliases-kanji --run RUN_ID
+node collector/cli.js export-kanji --run RUN_ID
+node scripts/package-data.js --input data/published/dictionary.json --kanji-input data/kanji/generations/RUN_ID/dictionary.json
+```
+
+`enrich-aliases-kanji`は追加HTTPなしで、保存した索引・参照転送・配当表・親字記事を再検証します。記事は親字を照合し、明示された旧字・異体字欄の文字だけを採用します。画像から文字コードを推定しません。ビルド時に原本と別表記の候補を合併し、同じ文字の別URLを上書きしません。原本・別表記のどちらかを変更すると古い`coverage.audit`を継承できないため、再照合してから出力してください。
+
+少数調査の`kanji-alias-probes`・`kanji-alias-articles`・`kanji-alias-words`は、それぞれ確認対象6検索・4親字記事・2言葉記事です。既存の共有ゲートと保存応答を使います。採用範囲・保留は[網羅性の記録](kanji-coverage.md#確認済みの別表記をリンクへ反映)、保存記事を使ったブラウザ検証は`node tests/browser-kotoba.js --evidence`を参照してください。
+
 ### 下つき用の言葉辞書
 
 2026-11-15のユーザー判断に基づき、言葉の表記・読み・URLの対応表を公開対象にします。配布先はGitHubのみとし、Chromeウェブストアへの公開・申請は行いません。説明本文、画像、取得HTML、HTTPヘッダー、認証情報、キューは配布しません。調査で確認したサイトの記載とプロジェクトとしての公開判断は、[サイト確認記録](site-status.md)に分けて記録しています。

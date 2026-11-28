@@ -2,11 +2,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { buildExtension } from '../scripts/build.js';
-import {
-  root,
-  loadDictionary,
-  loadKanjiContexts,
-} from '../scripts/dictionary.js';
+import { root, loadDictionary } from '../scripts/dictionary.js';
 import {
   acquireLock,
   readJSON,
@@ -30,6 +26,7 @@ import { reviewVariants } from './review.js';
 import { enrichCollisionContexts } from './kanji-contexts.js';
 import { auditStrokeIndex } from './kanji-audit.js';
 import { enrichCoverageAudit } from './kanji-coverage.js';
+import { enrichKanjiAliases } from './kanji-aliases.js';
 import { auditReferenceTargets } from './kanji-reference-targets.js';
 import { kanjiSearchURL, exportKanjiSeed } from './kanji-seed.js';
 import {
@@ -71,6 +68,7 @@ const kanjiCommand = [
   'exclude-tail-kanji',
   'enrich-contexts-kanji',
   'enrich-coverage-kanji',
+  'enrich-aliases-kanji',
 ].includes(command);
 const action = kanjiCommand ? command.replace(/-kanji$/, '') : command;
 const local = path.join(root, '.local');
@@ -100,7 +98,7 @@ try {
       'audit-kanji-references [--run ID] [--kanji-input FILE] [--max-requests 10]',
     );
     console.log(
-      'survey --group kanji-grade-supplement [--max-requests 6]\nenrich-coverage-kanji --run ID (offline; 保存した索引・配当表の照合結果を反映)',
+      'survey --group kanji-grade-supplement [--max-requests 6]\nenrich-coverage-kanji --run ID (offline; 保存した索引・配当表の照合結果を反映)\nenrich-aliases-kanji --run ID (offline; 索引・配当表・保存記事で確認した別表記を採用)',
     );
     console.log(
       'survey --group kanji-collisions|kanji-collision-words [--refresh]\nenrich-contexts-kanji --run ID (offline; 確認済みの芸の文脈を保存証跡から補完)',
@@ -206,6 +204,18 @@ try {
       );
     } else if (command === 'survey') {
       const groups = {
+        'kanji-alias-words': ['0001857000', '0002306400'].map(
+          (id) => `https://www.kanjipedia.jp/kotoba/${id}`,
+        ),
+        'kanji-alias-articles': [
+          '0001663800',
+          '0002189900',
+          '0002360100',
+          '0003697000',
+        ].map((id) => `https://www.kanjipedia.jp/kanji/${id}`),
+        'kanji-alias-probes': ['內', '戶', '倶', '肓', '噛', '仭'].map(
+          kanjiSearchURL,
+        ),
         'kanji-grade-supplement': [
           'https://kanji.jitenon.jp/cat/kyu01',
           'https://kanji.jitenon.jp/cat/kyu01j',
@@ -422,6 +432,7 @@ try {
         'exclude-tail',
         'enrich-contexts',
         'enrich-coverage',
+        'enrich-aliases',
       ].includes(action)
     ) {
       let run;
@@ -478,11 +489,9 @@ try {
               dictionaryKeys: Object.keys(base.dictionary.entries).length,
               imageKeys: Object.keys(base.dictionary.images ?? {}).length,
             };
-            const contexts = await loadKanjiContexts(
-              values.base,
-              base.dictionary,
-            );
+            const { contexts, aliases } = base;
             if (contexts.body) run.contexts = contexts.dictionary;
+            if (aliases.body) run.aliases = aliases.dictionary;
             if (source.coverage?.audit)
               run.coverageAudit = source.coverage.audit;
             run.baseRecords = Object.entries(base.dictionary.entries).flatMap(
@@ -600,7 +609,11 @@ try {
           run.verifiedVariants ?? [],
         );
 
-      if (action === 'enrich-coverage') {
+      if (action === 'enrich-aliases') {
+        const result = await enrichKanjiAliases(run, local);
+        await writeJSON(path.join(runDirectory(run.runId), 'run.json'), run);
+        print(result);
+      } else if (action === 'enrich-coverage') {
         const result = await enrichCoverageAudit(run, local);
         await writeJSON(path.join(runDirectory(run.runId), 'run.json'), run);
         print(result);

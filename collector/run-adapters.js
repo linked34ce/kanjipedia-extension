@@ -61,9 +61,13 @@ export function kanjiManifestDetails(run, report, dictionary) {
     counts.set(diagnostic, (counts.get(diagnostic) ?? 0) + 1);
 
   const dictionarySha256 = hash(`${JSON.stringify(dictionary, null, 2)}\n`);
+  const aliasesSha256 = run.aliases
+    ? hash(`${JSON.stringify(run.aliases, null, 2)}\n`)
+    : undefined;
   const audit =
-    run.coverageAudit?.dictionarySha256 === dictionarySha256
-      ? publicCoverageAudit(run.coverageAudit, dictionarySha256)
+    run.coverageAudit?.dictionarySha256 === dictionarySha256 &&
+    run.coverageAudit.aliasesSha256 === aliasesSha256
+      ? publicCoverageAudit(run.coverageAudit, dictionarySha256, aliasesSha256)
       : undefined;
 
   return {
