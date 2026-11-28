@@ -211,6 +211,27 @@ node scripts/package-data.js --input data/published/dictionary.json --kanji-inpu
 
 実行時は同梱文脈とページ内の先頭漢字リンクだけを参照し、追加検索は行いません。保存済みの園芸・芸閣・安芸のHTMLと共通CSSによる検証には`node tests/browser-kotoba.js --evidence`を使います。
 
+### 漢字の網羅性の照合
+
+`audit-kanji`は総画数索引の親字・旧字・その他の参照を収集し、読み検索由来の対応表とURL集合を比較します。`#soukakusuList`・`#soukakusuChildList`の実リンクから画数範囲、ページャーから各末尾を検出します。表示件数は完了判定に使いません。画数・現在ページ・項目構造・反復を検査し、エラー本文を空の一覧として扱いません。
+
+```powershell
+node collector/cli.js survey --group kanji-coverage --max-requests 8
+node collector/cli.js audit-kanji --run stroke-coverage-20261128 --max-requests 20
+```
+
+キューと解析結果は`.local/kanji-audits/ID/run.json`に永続化し、同じコマンドで再開します。保存済みHTMLは`.local/survey/`からハッシュを検証して再利用します。共有ロック・HTTPゲート・日次枠を使い、失敗時は状態と停止理由を保存します。5xx等の再試行可能な失敗もその実行を停止し、次回実行前に共有待機を予約します。再開時も1ジョブ3試行までです。索引の照合完了は、読み検索の完了と独立した状態です。旧字URLを既存の漢字へ推測で割り当てたり、そのまま公開辞書へ加えたりしません。
+
+公式配当表の調査・オフライン照合には次を使います。PDFは可逆なbase64と明示的な`bodyEncoding`でローカル保存します。バイナリ指定でも拒否画面・robots・日次枠の検査を保ちます。
+
+```powershell
+node collector/cli.js survey --group kanji-grade-reference --max-requests 6
+npm install --prefix .local/tools/pdf pdfjs-dist --no-audit --no-fund --ignore-scripts --cache .local/tools/npm-cache
+node scripts/audit-grade-reference.js
+```
+
+検証依存環境は`.local/tools/pdf/`を再利用します。インストール時も本書の一時領域の設定を適用してください。2020年版の15ページ構造と10級～2級それぞれの累計を検査して2,136字を抽出し、`.local/kanji-audits/grade-reference-2020.json`へ照合結果を出力します。説明文やPDF本体は公開しません。1級・準1級や、同じ文字コードを使うPDFフォントの字形差はこの集合照合の対象外です。
+
 ### 下つき用の言葉辞書
 
 2026-11-15のユーザー判断に基づき、言葉の表記・読み・URLの対応表を公開対象にします。配布先はGitHubのみとし、Chromeウェブストアへの公開・申請は行いません。説明本文、画像、取得HTML、HTTPヘッダー、認証情報、キューは配布しません。調査で確認したサイトの記載とプロジェクトとしての公開判断は、[サイト確認記録](site-status.md)に分けて記録しています。

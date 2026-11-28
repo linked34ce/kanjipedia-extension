@@ -10,6 +10,22 @@ import {
 
 const origin = 'https://www.kanjipedia.jp';
 
+test('PDFのバイト列を可逆に保存し、バイナリ指定でも拒否画面と日次枠を検査する', async () => {
+  const bytes = Buffer.from([37, 80, 68, 70, 45, 255, 0, 128]);
+  const { gate } = mockGate([
+    () => new Response(bytes),
+    { body: '<h1>CAPTCHA</h1>' },
+  ]);
+  const result = await gate.get(`${origin}/reference.pdf`, { binary: true });
+  assert.equal(result.bodyEncoding, 'base64');
+  assert.deepEqual(Buffer.from(result.body, 'base64'), bytes);
+  await assert.rejects(
+    gate.get(`${origin}/blocked.pdf`, { binary: true }),
+    /Access blocked/,
+  );
+  assert.equal(gate.state.count, 2);
+});
+
 function mockGate(responses, options = {}) {
   let clock = Date.parse('2026-11-15T00:00:00Z');
   const starts = [],

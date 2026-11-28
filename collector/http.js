@@ -132,7 +132,7 @@ export class HttpGate {
     this.busy = false;
   }
 
-  async get(url, { robots = true } = {}) {
+  async get(url, { robots = true, binary = false } = {}) {
     if (this.busy) throw new Stop('Concurrent request rejected');
 
     this.busy = true;
@@ -200,7 +200,7 @@ export class HttpGate {
         this.used++;
         await this.save(this.state);
 
-        let response, body, failure;
+        let response, body, failure, blockedText;
 
         try {
           response = await this.request(url, {
@@ -212,7 +212,11 @@ export class HttpGate {
               Accept: 'text/html,text/plain;q=0.9',
             },
           });
-          body = await response.text();
+          if (binary) {
+            const bytes = Buffer.from(await response.arrayBuffer());
+            body = bytes.toString('base64');
+            blockedText = bytes.toString('utf8');
+          } else body = await response.text();
         } catch (error) {
           failure = error;
         }
@@ -241,6 +245,7 @@ export class HttpGate {
           status: response?.status ?? 0,
           headers,
           body: body ?? '',
+          ...(binary ? { bodyEncoding: 'base64' } : {}),
           fetchedAt: new Date(this.now()).toISOString(),
         };
 
@@ -274,7 +279,10 @@ export class HttpGate {
         if (result.status === 429)
           throw stop('HTTP 429: persisted global cooldown');
 
-        if ([401, 403].includes(result.status) || blockedBody(body ?? ''))
+        if (
+          [401, 403].includes(result.status) ||
+          blockedBody(blockedText ?? body ?? '')
+        )
           throw stop(`Access blocked: HTTP ${result.status}`);
 
         if ((this.state.consecutiveFailures ?? 0) >= 3)

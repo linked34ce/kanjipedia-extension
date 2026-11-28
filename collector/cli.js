@@ -28,6 +28,7 @@ import { PREFIXES } from './prefixes.js';
 import { searchURL, extractSearch, searchPage } from './extract.js';
 import { reviewVariants } from './review.js';
 import { enrichCollisionContexts } from './kanji-contexts.js';
+import { auditStrokeIndex } from './kanji-audit.js';
 import { kanjiSearchURL, exportKanjiSeed } from './kanji-seed.js';
 import {
   kanjiReadingURL,
@@ -90,6 +91,9 @@ try {
 
   if (command === 'help') {
     console.log(
+      'audit-kanji [--run ID] [--kanji-input FILE] [--max-requests 10]\nsurvey --group kanji-coverage|kanji-grade-reference|kanji-variants [--max-requests 10]',
+    );
+    console.log(
       'survey --group kanji-collisions|kanji-collision-words [--refresh]\nenrich-contexts-kanji --run ID (offline; 確認済みの芸の文脈を保存証跡から補完)',
     );
     console.log(
@@ -150,6 +154,11 @@ try {
       throw new Error('Request limit must be 1..500');
 
     const gate = new HttpGate({
+      allowedHosts: [
+        'www.kanjipedia.jp',
+        'www.kanken.or.jp',
+        'faq-kanken.dga.jp',
+      ],
       state: await readJSON(path.join(local, 'gate.json'), {}),
       save: (state) => writeJSON(path.join(local, 'gate.json'), state),
       maxRequests: limit,
@@ -166,8 +175,42 @@ try {
       },
     });
 
-    if (command === 'survey') {
+    if (command === 'audit-kanji') {
+      const { dictionary } = await loadDictionary(
+        values['kanji-input'] ??
+          path.join(root, 'data/kanji/published/dictionary.json'),
+        { kanji: true },
+      );
+      print(
+        await auditStrokeIndex({
+          local,
+          id: values.run ?? 'stroke-coverage-20261128',
+          gate,
+          dictionary,
+          cancelled: () => cancelled,
+          print,
+        }),
+      );
+    } else if (command === 'survey') {
       const groups = {
+        'kanji-grade-reference': [
+          'https://faq-kanken.dga.jp/dantai-sprt/faq_detail.html?id=1010040',
+          'https://www.kanken.or.jp/kanken/outline/data/outline_degree_national_list20200217.pdf',
+        ],
+        'kanji-variants': [
+          'https://www.kanjipedia.jp/kanji/0001875800',
+          'https://www.kanjipedia.jp/kanji/0002920800',
+          'https://www.kanjipedia.jp/kanji/0005071500',
+          'https://www.kanjipedia.jp/kanji/0006464900',
+          'https://www.kanjipedia.jp/kanji/0005630600',
+        ],
+        'kanji-coverage': [
+          'https://www.kanjipedia.jp/include/popup_soukakusu.html',
+          'https://www.kanjipedia.jp/sakuin/soukakusu/1',
+          'https://www.kanjipedia.jp/sakuin/soukakusu/12',
+          'https://www.kanjipedia.jp/include/popup_kanji.html',
+          'https://www.kanken.or.jp/kanken/grades/overview/',
+        ],
         terms: [
           'https://www.kanjipedia.jp/howto/about.html',
           'https://www.kanjipedia.jp/include/menu.html',
@@ -303,14 +346,16 @@ try {
         let result;
 
         try {
-          result = await gate.get(url);
+          result = await gate.get(url, {
+            binary: new URL(url).pathname.endsWith('.pdf'),
+          });
         } catch (error) {
           if (!error.retryable || !error.response) throw error;
 
           result = error.response; // 調査では5xxを再試行せず、一度だけ記録する
         }
 
-        const bodyFile = `${evidenceId}.html`;
+        const bodyFile = `${evidenceId}.${result.bodyEncoding === 'base64' ? 'base64' : 'html'}`;
 
         await atomicWrite(path.join(local, 'survey', bodyFile), result.body);
 
