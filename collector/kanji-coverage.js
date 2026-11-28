@@ -145,7 +145,7 @@ export async function enrichCoverageAudit(run, local) {
       matchedItems: matchedReferences,
       unresolvedItems:
         summary.oldURLs + summary.variantURLs - matchedReferences,
-      note: `索引の添字と転送先で${matchedReferences}件の参照を照合。別表記${Object.keys(aliases?.entries ?? {}).length}文字を採用。索引画像・全記事の異体字欄・許容字体の確認は未完了。`,
+      note: `索引の添字と転送先で${matchedReferences}件の参照を照合。文字別表記${Object.keys(aliases?.entries ?? {}).length}文字・画像別表記${Object.keys(aliases?.images ?? {}).length}URLを採用。画像のUnicode・全記事の異体字欄・許容字体の確認は未完了。`,
     },
     {
       scope: 'ivs',
@@ -160,7 +160,7 @@ export async function enrichCoverageAudit(run, local) {
       ? ['総画数索引と読み検索の親字URL差分']
       : []),
     '利用者指定の1級・準1級一覧にある未対応表記の確認・採用',
-    '未採用の索引画像・別表記の確認と辞書への採用',
+    '画像表記とUnicodeの照合・未採用の別表記の確認',
     '索引外の異体字・許容字体・IVSの網羅性',
   ];
   const audit = publicCoverageAudit(

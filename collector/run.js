@@ -680,6 +680,7 @@ export async function exportRun(run, outputRoot, { partial = false } = {}) {
       ? {
           aliasesSha256: hash(aliasesBody),
           aliasCharacters: Object.keys(aliases.entries).length,
+          aliasImages: Object.keys(aliases.images ?? {}).length,
         }
       : {}),
   };

@@ -3,6 +3,7 @@ import {
   chooseKanjiCandidate,
   chooseKanjiImageCandidate,
   glyphImageKey,
+  variantGlyphImagePath,
   isKanjiGrapheme,
   safeKanjiPath,
 } from '../shared/kanji.js';
@@ -132,10 +133,12 @@ export function linkKotobaDocument(document, dictionary, contexts) {
   for (const image of images) {
     if (image.hasAttribute('srcset') || image.hasAttribute('sizes')) continue;
 
-    const key = glyphImageKey(image.getAttribute('src'));
+    const identity = (source) =>
+      glyphImageKey(source) ?? variantGlyphImagePath(source);
+    const key = identity(image.getAttribute('src'));
 
     // base要素で別オリジンへ解決される場合も、画像の名前だけでは採用しない。
-    if (!key || glyphImageKey(image.src) !== key) continue;
+    if (!key || identity(image.src) !== key) continue;
 
     const path = chooseKanjiImageCandidate(dictionary, image.src);
 

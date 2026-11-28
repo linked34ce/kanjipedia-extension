@@ -56,6 +56,18 @@ export function glyphImageKey(value) {
     : null;
 }
 
+// 旧字・異体字画像はサイズを含む実URLで照合し、未観測のサイズへ流用しない。
+export function variantGlyphImagePath(value) {
+  if (typeof value !== 'string') return null;
+
+  const match =
+    /^(?:https:\/\/www\.kanjipedia\.jp)?(\/common\/images\/kanji\/(?:16|30|60)\/(?:pr|skj)_[0-9A-F]{4,6}(?:_0[12])?\.png)$/.exec(
+      value,
+    );
+
+  return match?.[0] === value ? match[1] : null;
+}
+
 function uniquePath(candidates) {
   if (
     !Array.isArray(candidates) ||
@@ -70,11 +82,18 @@ function uniquePath(candidates) {
 
 export function chooseKanjiImageCandidate(dictionary, source) {
   const key = glyphImageKey(source);
+  if (key && dictionary.images && Object.hasOwn(dictionary.images, key))
+    return uniquePath(dictionary.images[key]);
 
-  if (!key || !dictionary.images || !Object.hasOwn(dictionary.images, key))
+  const path = variantGlyphImagePath(source);
+  if (
+    !path ||
+    !dictionary.imageAliases ||
+    !Object.hasOwn(dictionary.imageAliases, path)
+  )
     return null;
 
-  return uniquePath(dictionary.images[key]);
+  return uniquePath(dictionary.imageAliases[path]);
 }
 
 export function kanjiRecordIdentity(record) {

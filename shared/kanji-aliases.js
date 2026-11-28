@@ -1,13 +1,24 @@
-import { isKanjiGrapheme, safeKanjiPath } from './kanji.js';
+import {
+  isKanjiGrapheme,
+  safeKanjiPath,
+  variantGlyphImagePath,
+} from './kanji.js';
 
 export function validateKanjiAliases(value, dictionary) {
   if (
     !value ||
-    value.schemaVersion !== 1 ||
+    ![1, 2].includes(value.schemaVersion) ||
     !value.entries ||
     typeof value.entries !== 'object' ||
     Array.isArray(value.entries) ||
-    Object.keys(value).sort().join(',') !== 'entries,schemaVersion'
+    Object.keys(value).sort().join(',') !==
+      (value.schemaVersion === 2
+        ? 'entries,images,schemaVersion'
+        : 'entries,schemaVersion') ||
+    (value.schemaVersion === 2 &&
+      (!value.images ||
+        typeof value.images !== 'object' ||
+        Array.isArray(value.images)))
   )
     throw new Error('別表記対応表の構造が不正です');
 
@@ -19,9 +30,20 @@ export function validateKanjiAliases(value, dictionary) {
       .flat()
       .map((c) => c.path),
   );
-  for (const [character, candidates] of Object.entries(value.entries)) {
+  for (const [key, candidates, image] of [
+    ...Object.entries(value.entries).map(([key, candidates]) => [
+      key,
+      candidates,
+      false,
+    ]),
+    ...Object.entries(value.images ?? {}).map(([key, candidates]) => [
+      key,
+      candidates,
+      true,
+    ]),
+  ]) {
     if (
-      !isKanjiGrapheme(character) ||
+      !(image ? variantGlyphImagePath(key) === key : isKanjiGrapheme(key)) ||
       !Array.isArray(candidates) ||
       !candidates.length
     )
@@ -43,24 +65,28 @@ export function validateKanjiAliases(value, dictionary) {
 }
 
 export function mergeKanjiAliases(dictionary, aliases) {
-  const entries = new Map(
-    Object.entries(dictionary.entries).map(([c, items]) => [
-      c,
-      new Set(items.map((i) => i.path)),
-    ]),
-  );
-  for (const [character, candidates] of Object.entries(
-    aliases?.entries ?? {},
-  )) {
-    if (!entries.has(character)) entries.set(character, new Set());
-    for (const { path } of candidates) entries.get(character).add(path);
-  }
-  return {
-    ...dictionary,
-    entries: Object.fromEntries(
+  const merge = (base, extra) => {
+    const entries = new Map(
+      Object.entries(base).map(([c, items]) => [
+        c,
+        new Set(items.map((i) => i.path)),
+      ]),
+    );
+    for (const [character, candidates] of Object.entries(extra ?? {})) {
+      if (!entries.has(character)) entries.set(character, new Set());
+      for (const { path } of candidates) entries.get(character).add(path);
+    }
+    return Object.fromEntries(
       [...entries]
         .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
         .map(([c, paths]) => [c, [...paths].sort().map((path) => ({ path }))]),
-    ),
+    );
+  };
+  return {
+    ...dictionary,
+    entries: merge(dictionary.entries, aliases?.entries),
+    ...(Object.keys(aliases?.images ?? {}).length
+      ? { imageAliases: merge({}, aliases.images) }
+      : {}),
   };
 }

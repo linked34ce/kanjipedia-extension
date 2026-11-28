@@ -329,6 +329,7 @@ export async function packageData(
       ? {
           aliasesSha256: hash(aliases.body),
           aliasCharacters: Object.keys(aliases.dictionary.entries).length,
+          aliasImages: Object.keys(aliases.dictionary.images ?? {}).length,
         }
       : {}),
   };

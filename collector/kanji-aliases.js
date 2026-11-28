@@ -1,7 +1,10 @@
 import path from 'node:path';
 import { promises as fs } from 'node:fs';
 import { readJSON, hash } from './store.js';
-import { stableKanjiDictionary } from '../shared/kanji.js';
+import {
+  stableKanjiDictionary,
+  variantGlyphImagePath,
+} from '../shared/kanji.js';
 import {
   validateKanjiAliases,
   mergeKanjiAliases,
@@ -18,24 +21,39 @@ export function aliasesFromRelations(dictionary, relations, previous) {
       new Set(items.map((i) => i.path)),
     ]),
   );
-  for (const { character, parentPath } of relations) {
-    if (character === undefined) continue;
+  const images = new Map(
+    Object.entries(previous?.images ?? {}).map(([source, items]) => [
+      source,
+      new Set(items.map((i) => i.path)),
+    ]),
+  );
+  for (const { character, image, parentPath } of relations) {
+    if (character === undefined) {
+      const source = variantGlyphImagePath(image);
+      if (!source) continue;
+      if (!images.has(source)) images.set(source, new Set());
+      images.get(source).add(parentPath);
+      continue;
+    }
     if (dictionary.entries[character]?.some((c) => c.path === parentPath))
       continue;
     if (!entries.has(character)) entries.set(character, new Set());
     entries.get(character).add(parentPath);
   }
+  const sorted = (table) =>
+    Object.fromEntries(
+      [...table]
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .map(([key, paths]) => [
+          key,
+          [...paths].sort().map((path) => ({ path })),
+        ]),
+    );
   return validateKanjiAliases(
     {
-      schemaVersion: 1,
-      entries: Object.fromEntries(
-        [...entries]
-          .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-          .map(([c, paths]) => [
-            c,
-            [...paths].sort().map((path) => ({ path })),
-          ]),
-      ),
+      schemaVersion: images.size ? 2 : 1,
+      entries: sorted(entries),
+      ...(images.size ? { images: sorted(images) } : {}),
     },
     dictionary,
   );
@@ -103,7 +121,9 @@ export async function enrichKanjiAliases(run, local) {
   run.aliases = aliasesFromRelations(dictionary, relations, run.aliases);
   run.aliasSources = {
     indexRun: index.id,
-    pendingImages: relations.filter((r) => r.image).length,
+    indexImagesWithoutUnicode: summary.resolvedOldReferences.filter(
+      (r) => r.image,
+    ).length,
     gradeSource: grade.source,
     articleSources,
     articlePending,
@@ -114,10 +134,11 @@ export async function enrichKanjiAliases(run, local) {
   );
   return {
     aliasCharacters: Object.keys(run.aliases.entries).length,
+    aliasImages: Object.keys(run.aliases.images ?? {}).length,
     effectiveCharacters: Object.keys(
       mergeKanjiAliases(dictionary, run.aliases).entries,
     ).length,
-    pendingIndexImages: run.aliasSources.pendingImages,
+    indexImagesWithoutUnicode: run.aliasSources.indexImagesWithoutUnicode,
     unmappedSupplementCharacters: supplement.unmapped.length,
   };
 }

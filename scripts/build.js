@@ -75,6 +75,7 @@ export async function buildExtension({
       keys: Object.keys(kanji.dictionary.entries).length,
       imageKeys: Object.keys(kanji.dictionary.images ?? {}).length,
       aliasKeys: Object.keys(kanji.aliases.dictionary.entries).length,
+      aliasImages: Object.keys(kanji.aliases.dictionary.images ?? {}).length,
       effectiveKeys: Object.keys(kanji.effectiveDictionary.entries).length,
     },
   };

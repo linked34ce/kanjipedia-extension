@@ -1,5 +1,9 @@
 import { JSDOM } from 'jsdom';
-import { isKanjiGrapheme, safeKanjiPath } from '../shared/kanji.js';
+import {
+  isKanjiGrapheme,
+  safeKanjiPath,
+  variantGlyphImagePath,
+} from '../shared/kanji.js';
 
 export function extractArticleAliases(html, articlePath, dictionary) {
   if (safeKanjiPath(articlePath) !== articlePath)
@@ -56,7 +60,18 @@ export function extractArticleAliases(html, articlePath, dictionary) {
         character = glyph.textContent.trim();
       if (!glyph.children.length && isKanjiGrapheme(character))
         relations.push({ character, parentPath: articlePath });
-      else
+      else {
+        const image = glyph.firstElementChild;
+        const source = variantGlyphImagePath(image?.getAttribute('src'));
+        if (
+          glyph.children.length === 1 &&
+          image.tagName === 'IMG' &&
+          !character &&
+          source &&
+          !image.hasAttribute('srcset') &&
+          !image.hasAttribute('sizes')
+        )
+          relations.push({ image: source, parentPath: articlePath });
         pending.push({
           reason: glyph.querySelector('img')
             ? '画像表記の文字コードは未確定'
@@ -65,6 +80,7 @@ export function extractArticleAliases(html, articlePath, dictionary) {
             ? { image: glyph.querySelector('img').getAttribute('src') }
             : {}),
         });
+      }
     }
     return { relations, pending };
   } finally {

@@ -38,6 +38,13 @@
     );
     return match?.[0] === value && (match[1] === "60" || match[2].startsWith("std_")) ? match[2] : null;
   }
+  function variantGlyphImagePath(value) {
+    if (typeof value !== "string") return null;
+    const match = /^(?:https:\/\/www\.kanjipedia\.jp)?(\/common\/images\/kanji\/(?:16|30|60)\/(?:pr|skj)_[0-9A-F]{4,6}(?:_0[12])?\.png)$/.exec(
+      value
+    );
+    return match?.[0] === value ? match[1] : null;
+  }
   function uniquePath(candidates) {
     if (!Array.isArray(candidates) || candidates.some((item) => !safeKanjiPath(item?.path)))
       return null;
@@ -46,9 +53,12 @@
   }
   function chooseKanjiImageCandidate(dictionary, source) {
     const key = glyphImageKey(source);
-    if (!key || !dictionary.images || !Object.hasOwn(dictionary.images, key))
+    if (key && dictionary.images && Object.hasOwn(dictionary.images, key))
+      return uniquePath(dictionary.images[key]);
+    const path = variantGlyphImagePath(source);
+    if (!path || !dictionary.imageAliases || !Object.hasOwn(dictionary.imageAliases, path))
       return null;
-    return uniquePath(dictionary.images[key]);
+    return uniquePath(dictionary.imageAliases[path]);
   }
 
   // shared/kanji-contexts.js
@@ -147,8 +157,9 @@
     }
     for (const image of images) {
       if (image.hasAttribute("srcset") || image.hasAttribute("sizes")) continue;
-      const key = glyphImageKey(image.getAttribute("src"));
-      if (!key || glyphImageKey(image.src) !== key) continue;
+      const identity = (source) => glyphImageKey(source) ?? variantGlyphImagePath(source);
+      const key = identity(image.getAttribute("src"));
+      if (!key || identity(image.src) !== key) continue;
       const path = chooseKanjiImageCandidate(dictionary, image.src);
       if (!path) continue;
       const anchor = document2.createElement("a");

@@ -80,3 +80,31 @@ test('未確認の欄・複数字・入れ子を保留し、IVSがある表記�
     '倶󠄀',
   );
 });
+
+test('旧字欄の単一画像は実URLで採用し、画像から文字コードを作らない', () => {
+  const source = '/common/images/kanji/60/pr_6770.png';
+  const parsed = extractArticleAliases(
+    fixture('俱', `<img src="${source}">`, '旧字'),
+    '/kanji/0001663800',
+    dictionary,
+  );
+  assert.deepEqual(parsed.relations, [
+    { image: source, parentPath: '/kanji/0001663800' },
+  ]);
+  assert.equal(parsed.relations[0].character, undefined);
+  assert.equal(parsed.pending[0].reason, '画像表記の文字コードは未確定');
+  for (const value of [
+    `<img src="${source}" srcset="${source} 1x">`,
+    `<img src="${source}">倶`,
+    `<span><img src="${source}"></span>`,
+    `<img src="https://evil.test${source}">`,
+  ])
+    assert.equal(
+      extractArticleAliases(
+        fixture('俱', value),
+        '/kanji/0001663800',
+        dictionary,
+      ).relations.length,
+      0,
+    );
+});
