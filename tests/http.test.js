@@ -26,6 +26,26 @@ test('PDFのバイト列を可逆に保存し、バイナリ指定でも拒否�
   assert.equal(gate.state.count, 2);
 });
 
+test('転送の検証ではLocationを保存して追跡せず、要求数と拒否検査を維持する', async () => {
+  const { gate, starts } = mockGate([
+    {
+      status: 301,
+      headers: { location: 'http://www.kanjipedia.jp/kanji/0001875800' },
+    },
+    { status: 403 },
+  ]);
+  const result = await gate.get(`${origin}/kanji/other/0001876000/`, {
+    followRedirects: false,
+  });
+  assert.equal(result.status, 301);
+  assert.equal(starts.length, 1);
+  await assert.rejects(
+    gate.get(`${origin}/blocked`, { followRedirects: false }),
+    /Access blocked/,
+  );
+  assert.equal(gate.state.count, 2);
+});
+
 function mockGate(responses, options = {}) {
   let clock = Date.parse('2026-11-15T00:00:00Z');
   const starts = [],

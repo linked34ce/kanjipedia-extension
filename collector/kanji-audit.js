@@ -113,7 +113,9 @@ export function extractStrokeIndex(html, value) {
       const anchors = row.querySelectorAll(':scope > a[href]');
       const a = anchors[0];
       const rawPath = a?.getAttribute('href');
-      const match = /^\/kanji\/(other\/)?[0-9]{10}\/$/.exec(rawPath ?? '');
+      const match = /^\/kanji\/(?:(other\/)[0-9]{10,11}|[0-9]{10})\/$/.exec(
+        rawPath ?? '',
+      );
       if (
         anchors.length !== 1 ||
         !match ||
@@ -176,6 +178,39 @@ export function extractStrokeIndex(html, value) {
   }
 }
 
+export function resolveOldReferences(records) {
+  const parents = records.filter((r) => r.kind === 'parent');
+  const resolved = [],
+    unresolved = [];
+  for (const record of new Map(
+    records.filter((r) => r.kind === 'old').map((r) => [r.path, r]),
+  ).values()) {
+    // 案内に明示された添字の親字だけを照合し、旧字の読みや画像名から推定しない。
+    const candidates = new Set(
+      parents
+        .filter((parent) =>
+          record.parentImages?.length === 0 &&
+          isKanjiGrapheme(record.parentDisplay)
+            ? parent.character === record.parentDisplay
+            : !record.parentDisplay &&
+              record.parentImages?.length === 1 &&
+              parent.image === record.parentImages[0],
+        )
+        .map((r) => r.path),
+    );
+    if (candidates.size === 1)
+      resolved.push({ ...record, parentPath: [...candidates][0] });
+    else
+      unresolved.push({
+        ...record,
+        reason: candidates.size
+          ? '添字の親字に複数URLがある'
+          : '添字の親字を一意に照合できない',
+      });
+  }
+  return { resolved, unresolved };
+}
+
 export function auditSummary(run, dictionary) {
   const done = run.queue.filter((j) => j.state === 'done');
   const records = done.flatMap((j) => j.parsed.records);
@@ -197,6 +232,7 @@ export function auditSummary(run, dictionary) {
       .map((r) => r.path),
   );
   const byPath = new Map(records.map((r) => [r.path, r]));
+  const oldRelations = resolveOldReferences(records);
   const pagesComplete = Array.from({ length: 39 }, (_, i) => i + 1).every(
     (stroke) => {
       const jobs = done.filter((j) => j.parsed.stroke === stroke);
@@ -223,6 +259,8 @@ export function auditSummary(run, dictionary) {
     parentURLs: parents.size,
     oldURLs: old.size,
     variantURLs: variants.size,
+    resolvedOldReferences: oldRelations.resolved,
+    unresolvedOldReferences: oldRelations.unresolved,
     missingParentURLs: [...parents]
       .filter((p) => !collected.has(p))
       .sort()

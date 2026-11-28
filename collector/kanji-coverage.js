@@ -6,6 +6,10 @@ import { stableKanjiDictionary } from '../shared/kanji.js';
 import { publicCoverageAudit } from '../shared/kanji-coverage.js';
 import { auditGradeReference } from '../scripts/audit-grade-reference.js';
 import { auditSupplementLists } from './kanji-supplement.js';
+import {
+  referenceTarget,
+  verifyReferenceEvidence,
+} from './kanji-reference-targets.js';
 
 export async function enrichCoverageAudit(run, local) {
   if (run.kind !== 'kanji') throw new Error('網羅性の補完は漢字run専用です');
@@ -47,6 +51,29 @@ export async function enrichCoverageAudit(run, local) {
   const summary = auditSummary(index, dictionary);
   if (!summary.complete)
     throw new Error('総画数索引のページ範囲を確認できません');
+  const references = await readJSON(
+    path.join(local, 'kanji-audits/stroke-coverage-20261128/references.json'),
+    { queue: [] },
+  );
+  const unresolvedPaths = new Set(
+    [...summary.unresolvedOldReferences, ...summary.missingVariantURLs].map(
+      (r) => r.path,
+    ),
+  );
+  const confirmed = new Set();
+  for (const job of references.queue) {
+    if (job.state !== 'done') continue;
+    if (
+      !unresolvedPaths.has(job.record.path) ||
+      job.response.url !== `https://www.kanjipedia.jp${job.record.path}/` ||
+      referenceTarget(job.response, dictionary) !== job.parentPath
+    )
+      throw new Error('旧字参照の対応先が一致しません');
+    await verifyReferenceEvidence(local, job.response);
+    confirmed.add(job.record.path);
+  }
+  const matchedReferences =
+    summary.resolvedOldReferences.length + confirmed.size;
   const grade = await auditGradeReference({
     local,
     dictionaryData: {
@@ -104,7 +131,10 @@ export async function enrichCoverageAudit(run, local) {
       status: 'incomplete',
       source: 'https://www.kanjipedia.jp/include/popup_kanji.html',
       referenceItems: summary.oldURLs + summary.variantURLs,
-      note: `索引の旧字参照${summary.oldURLs}件・その他参照${summary.variantURLs}件を別集計。親字への対応表の確定・採用と全記事の異体字欄の点検は未完了。`,
+      matchedItems: matchedReferences,
+      unresolvedItems:
+        summary.oldURLs + summary.variantURLs - matchedReferences,
+      note: `索引の添字と転送先で${matchedReferences}件の参照を照合。全記事の異体字欄・許容字体の点検と表記の採用は未完了。`,
     },
     {
       scope: 'ivs',

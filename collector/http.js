@@ -132,7 +132,10 @@ export class HttpGate {
     this.busy = false;
   }
 
-  async get(url, { robots = true, binary = false } = {}) {
+  async get(
+    url,
+    { robots = true, binary = false, followRedirects = true } = {},
+  ) {
     if (this.busy) throw new Stop('Concurrent request rejected');
 
     this.busy = true;
@@ -306,6 +309,7 @@ export class HttpGate {
         }
 
         if ([301, 302, 303, 307, 308].includes(result.status)) {
+          if (!followRedirects) return result;
           if (redirects >= 3 || !headers.location)
             throw new Stop('Redirect limit/invalid redirect');
 

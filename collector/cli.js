@@ -30,6 +30,7 @@ import { reviewVariants } from './review.js';
 import { enrichCollisionContexts } from './kanji-contexts.js';
 import { auditStrokeIndex } from './kanji-audit.js';
 import { enrichCoverageAudit } from './kanji-coverage.js';
+import { auditReferenceTargets } from './kanji-reference-targets.js';
 import { kanjiSearchURL, exportKanjiSeed } from './kanji-seed.js';
 import {
   kanjiReadingURL,
@@ -94,6 +95,9 @@ try {
   if (command === 'help') {
     console.log(
       'audit-kanji [--run ID] [--kanji-input FILE] [--max-requests 10]\nsurvey --group kanji-coverage|kanji-grade-reference|kanji-variants [--max-requests 10]',
+    );
+    console.log(
+      'audit-kanji-references [--run ID] [--kanji-input FILE] [--max-requests 10]',
     );
     console.log(
       'survey --group kanji-grade-supplement [--max-requests 6]\nenrich-coverage-kanji --run ID (offline; 保存した索引・配当表の照合結果を反映)',
@@ -181,14 +185,16 @@ try {
       },
     });
 
-    if (command === 'audit-kanji') {
+    if (command === 'audit-kanji' || command === 'audit-kanji-references') {
       const { dictionary } = await loadDictionary(
         values['kanji-input'] ??
           path.join(root, 'data/kanji/published/dictionary.json'),
         { kanji: true },
       );
       print(
-        await auditStrokeIndex({
+        await (
+          command === 'audit-kanji' ? auditStrokeIndex : auditReferenceTargets
+        )({
           local,
           id: values.run ?? 'stroke-coverage-20261128',
           gate,

@@ -6,6 +6,7 @@ import {
   strokeLocation,
   auditSummary,
   auditStrokeIndex,
+  resolveOldReferences,
 } from '../collector/kanji-audit.js';
 import { temporaryDirectory } from './helpers/files.js';
 import { atomicWrite, hash, writeJSON } from '../collector/store.js';
@@ -13,6 +14,52 @@ import { confirmGradeVariant } from '../scripts/audit-grade-reference.js';
 import { publicCoverageAudit } from '../shared/kanji-coverage.js';
 import { kanjiManifestDetails } from '../collector/run-adapters.js';
 import { extractSupplementList } from '../collector/kanji-supplement.js';
+import {
+  referenceTarget,
+  verifyReferenceEvidence,
+} from '../collector/kanji-reference-targets.js';
+
+test('転送先の対応は保存HTTP証跡にも照合し、本文改変を見逃さない', async (t) => {
+  const local = await temporaryDirectory(t),
+    body = '転送応答';
+  const response = {
+    url: 'https://www.kanjipedia.jp/kanji/other/0001876000/',
+    status: 301,
+    headers: { location: 'http://www.kanjipedia.jp/kanji/0001875800' },
+    fetchedAt: '2026-11-28T09:00:00Z',
+    bodyHash: hash(body),
+  };
+  const stem = `123-${hash(response.url).slice(0, 16)}`;
+  await atomicWrite(path.join(local, 'http', stem + '.html'), body);
+  await writeJSON(path.join(local, 'http', stem + '.json'), response);
+  assert.equal(await verifyReferenceEvidence(local, response), true);
+  await atomicWrite(path.join(local, 'http', stem + '.html'), body + '改変');
+  await assert.rejects(verifyReferenceEvidence(local, response), /HTTP証跡/);
+});
+
+test('参照先のLocationは既知の親字だけへ対応付け、別ホストや未収集URLを採用しない', () => {
+  const dictionary = { entries: { 傑: [{ path: '/kanji/0001875800' }] } };
+  const response = {
+    url: 'https://www.kanjipedia.jp/kanji/other/0001876000/',
+    status: 301,
+    headers: { location: 'http://www.kanjipedia.jp/kanji/0001875800' },
+  };
+  assert.equal(referenceTarget(response, dictionary), '/kanji/0001875800');
+  for (const location of [
+    'https://evil.test/kanji/0001875800',
+    'https://user@www.kanjipedia.jp/kanji/0001875800',
+    'https://www.kanjipedia.jp/kanji/0000000001',
+    'https://www.kanjipedia.jp/kanji/0001875800?x=1',
+  ])
+    assert.throws(
+      () => referenceTarget({ ...response, headers: { location } }, dictionary),
+      /親字URL/,
+    );
+  assert.throws(
+    () => referenceTarget({ ...response, status: 200 }, dictionary),
+    /転送先/,
+  );
+});
 
 test('利用者指定一覧は全行と画像の明示ラベルを検証し、参照元の文字として区別する', () => {
   const html =
@@ -158,6 +205,21 @@ test('総画数索引は親字と旧字を分離し、注記や添字を字の�
     /構造/,
   );
   assert.throws(() => extractStrokeIndex(fixture(''), url), /項目構造/);
+  const old11 = extractStrokeIndex(
+    fixture(
+      '<li><a href="/kanji/other/00022778001/"><sup>▼</sup><img src="/common/images/kanji/30/pr_7693.png"><sub>皓</sub></a></li>',
+    ),
+    url,
+  );
+  assert.equal(old11.records[0].path, '/kanji/other/00022778001');
+  assert.throws(
+    () =>
+      extractStrokeIndex(
+        fixture(row.replace('0000209400', '00002094001')),
+        url,
+      ),
+    /漢字リンク/,
+  );
   for (const bad of [
     'https://evil.test/sakuin/soukakusu/1',
     '/sakuin/soukakusu/40',
@@ -230,6 +292,47 @@ test('索引と読み検索の差分はURL集合で求め、未取得範囲を�
     parsed: { stroke: 1, page: 2, lastPage: 2, records: [] },
   });
   assert.equal(auditSummary({ queue }, { entries: {} }).complete, true);
+});
+
+test('旧字は索引の添字で親字へ対応付け、画像名から文字コードを作らず曖昧な芸は保留する', () => {
+  const records = [
+    { kind: 'parent', character: '国', path: '/kanji/0002320100' },
+    { kind: 'parent', character: '芸', path: '/kanji/0000365500' },
+    { kind: 'parent', character: '芸', path: '/kanji/0001828800' },
+    {
+      kind: 'parent',
+      image: '/common/images/kanji/30/pr_4FF1.png',
+      path: '/kanji/0001748400',
+    },
+    {
+      kind: 'old',
+      character: '國',
+      path: '/kanji/other/0002320500',
+      parentDisplay: '国',
+      parentImages: [],
+    },
+    {
+      kind: 'old',
+      character: '藝',
+      path: '/kanji/other/0001829000',
+      parentDisplay: '芸',
+      parentImages: [],
+    },
+    {
+      kind: 'old',
+      image: '/common/images/kanji/30/pr_unknown.png',
+      path: '/kanji/other/0001748401',
+      parentDisplay: '',
+      parentImages: ['/common/images/kanji/30/pr_4FF1.png'],
+    },
+  ];
+  const result = resolveOldReferences(records);
+  assert.deepEqual(
+    result.resolved.map((r) => r.parentPath),
+    ['/kanji/0002320100', '/kanji/0001748400'],
+  );
+  assert.equal(result.unresolved[0].character, '藝');
+  assert.equal(result.resolved[1].character, undefined);
 });
 
 test('保存済み索引を追加要求なしで再利用し、本文改変時は停止する', async (t) => {
