@@ -9,6 +9,32 @@ import {
 } from '../collector/kanji-audit.js';
 import { temporaryDirectory } from './helpers/files.js';
 import { atomicWrite, hash, writeJSON } from '../collector/store.js';
+import { confirmGradeVariant } from '../scripts/audit-grade-reference.js';
+
+test('配当表の別字体は記事の異体字欄で確認し、本文での言及だけでは採用しない', () => {
+  const html =
+    '<p id="kanjiOyaji">𠮟</p><ul class="kanjiType"><li><div><ul><li><img alt="異体字"></li></ul><div class="kanjiSubArea"><p class="subKanji">叱</p></div></div></li></ul>';
+  assert.equal(confirmGradeVariant(html, '𠮟', '叱'), true);
+  assert.throws(() => confirmGradeVariant(html, '叱', '𠮟'), /見出し/);
+  assert.throws(
+    () =>
+      confirmGradeVariant(
+        html.replace('alt="異体字"', 'alt="旧字"'),
+        '𠮟',
+        '叱',
+      ),
+    /異体字関係/,
+  );
+  assert.throws(
+    () =>
+      confirmGradeVariant(
+        '<p id="kanjiOyaji">𠮟</p><p>叱という文字もある</p>',
+        '𠮟',
+        '叱',
+      ),
+    /異体字関係/,
+  );
+});
 
 const url = 'https://www.kanjipedia.jp/sakuin/soukakusu/1';
 const fixture = (rows, pager = '') =>
@@ -33,7 +59,26 @@ test('総画数索引は親字と旧字を分離し、注記や添字を字の�
       parentImages: [],
     },
   ]);
-  assert.equal(extractStrokeIndex(fixture(''), url).records.length, 0);
+  const empty =
+    fixture('')
+      .replace(
+        /<dl[^]*<\/dl>/,
+        '<p id="questionBtn"></p><h3>一画</h3><div class="pagerSection"><ul></ul></div><div id="jumpSection"></div>',
+      )
+      .replace(
+        '<ul id="soukakusuList">',
+        '<div id="contentsWrapper"><ul id="soukakusuList">',
+      ) + '</div>';
+  assert.equal(extractStrokeIndex(empty, url).records.length, 0);
+  assert.throws(
+    () =>
+      extractStrokeIndex(
+        empty.replace('<ul></ul>', '<ul></ul><p>エラー</p>'),
+        url,
+      ),
+    /構造/,
+  );
+  assert.throws(() => extractStrokeIndex(fixture(''), url), /項目構造/);
   for (const bad of [
     'https://evil.test/sakuin/soukakusu/1',
     '/sakuin/soukakusu/40',

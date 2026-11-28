@@ -2,6 +2,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { isKanjiGrapheme } from '../shared/kanji.js';
+import { JSDOM } from 'jsdom';
 import { hash, readJSON, writeJSON } from '../collector/store.js';
 import { loadDictionary, root } from './dictionary.js';
 
@@ -19,6 +20,36 @@ const groups = [
   ['準2', [12, 13], 1951],
   ['2', [14, 15], 2136],
 ];
+
+export function confirmGradeVariant(html, parent, variant) {
+  const dom = new JSDOM(html);
+  try {
+    const d = dom.window.document;
+    const headings = d.querySelectorAll('#kanjiOyaji');
+    if (
+      headings.length !== 1 ||
+      headings[0].children.length ||
+      headings[0].textContent.trim() !== parent
+    )
+      throw new Error('異体字の親字見出しが一致しません');
+    const matches = [...d.querySelectorAll('.kanjiType > li')].filter(
+      (item) => {
+        const words = item.querySelectorAll('.kanjiSubArea > p.subKanji');
+        return (
+          words.length === 1 &&
+          !words[0].children.length &&
+          words[0].textContent.trim() === variant &&
+          item.querySelectorAll('ul img[alt="異体字"]').length === 1
+        );
+      },
+    );
+    if (matches.length !== 1)
+      throw new Error('配当漢字の異体字関係を確認できません');
+    return true;
+  } finally {
+    dom.window.close();
+  }
+}
 
 // 検証した2020年版の表領域だけを抽出し、各級の累計を独立した公式値と照合する。
 export function extractGradeCharacters(pages) {
@@ -112,6 +143,41 @@ export async function auditGradeReference({
   const { dictionary, body } = await loadDictionary(dictionaryInput, {
     kanji: true,
   });
+  const equivalents = [];
+  for (const [character, parent, id] of [
+    ['叱', '𠮟', '0002920800'],
+    ['填', '塡', '0005071500'],
+    ['頬', '頰', '0006464900'],
+    ['剥', '剝', '0005630600'],
+  ]) {
+    const url = `https://www.kanjipedia.jp/kanji/${id}`,
+      articlePath = `/kanji/${id}`;
+    if (!dictionary.entries[parent]?.some((c) => c.path === articlePath))
+      throw new Error('異体字の親字URLが原本と一致しません');
+    const evidence = await readJSON(
+      path.join(local, 'survey', `${hash(url)}.json`),
+    );
+    if (
+      evidence.url !== url ||
+      evidence.status !== 200 ||
+      evidence.bodyFile !== `${hash(url)}.html`
+    )
+      throw new Error('異体字の正常な保存記事がありません');
+    const html = await fs.readFile(
+      path.join(local, 'survey', evidence.bodyFile),
+      'utf8',
+    );
+    if (hash(html) !== evidence.bodyHash)
+      throw new Error('異体字記事の証跡ハッシュが一致しません');
+    confirmGradeVariant(html, parent, character);
+    equivalents.push({
+      character,
+      parentCharacter: parent,
+      path: articlePath,
+      sourceURL: url,
+      bodyHash: evidence.bodyHash,
+    });
+  }
   const report = {
     schemaVersion: 1,
     source: {
@@ -128,6 +194,12 @@ export async function auditGradeReference({
     ),
     missing: extracted.characters.filter(
       (c) => !Object.hasOwn(dictionary.entries, c),
+    ),
+    equivalents,
+    unresolved: extracted.characters.filter(
+      (c) =>
+        !Object.hasOwn(dictionary.entries, c) &&
+        !equivalents.some((e) => e.character === c),
     ),
     outsideScope: [
       '1級・準1級の配当一覧',
@@ -155,6 +227,8 @@ if (
           referenceCharacters: report.referenceCharacters,
           matched: report.matched.length,
           missing: report.missing,
+          equivalents: report.equivalents,
+          unresolved: report.unresolved,
           counts: report.counts,
         },
         null,

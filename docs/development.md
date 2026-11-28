@@ -222,15 +222,18 @@ node collector/cli.js audit-kanji --run stroke-coverage-20261128 --max-requests 
 
 キューと解析結果は`.local/kanji-audits/ID/run.json`に永続化し、同じコマンドで再開します。保存済みHTMLは`.local/survey/`からハッシュを検証して再利用します。共有ロック・HTTPゲート・日次枠を使い、失敗時は状態と停止理由を保存します。5xx等の再試行可能な失敗もその実行を停止し、次回実行前に共有待機を予約します。再開時も1ジョブ3試行までです。索引の照合完了は、読み検索の完了と独立した状態です。旧字URLを既存の漢字へ推測で割り当てたり、そのまま公開辞書へ加えたりしません。
 
+三十一画の保存応答で確認した正常な空索引は、結果一覧自体を省略します。画数の選択・見出し・所定のコンテナ直下要素・空のページャーがすべて一致する場合だけ空索引として受け入れます。一覧の欠落や空の表だけで0件と判断しません。
+
 公式配当表の調査・オフライン照合には次を使います。PDFは可逆なbase64と明示的な`bodyEncoding`でローカル保存します。バイナリ指定でも拒否画面・robots・日次枠の検査を保ちます。
 
 ```powershell
 node collector/cli.js survey --group kanji-grade-reference --max-requests 6
+node collector/cli.js survey --group kanji-variants --max-requests 6
 npm install --prefix .local/tools/pdf pdfjs-dist --no-audit --no-fund --ignore-scripts --cache .local/tools/npm-cache
 node scripts/audit-grade-reference.js
 ```
 
-検証依存環境は`.local/tools/pdf/`を再利用します。インストール時も本書の一時領域の設定を適用してください。2020年版の15ページ構造と10級～2級それぞれの累計を検査して2,136字を抽出し、`.local/kanji-audits/grade-reference-2020.json`へ照合結果を出力します。説明文やPDF本体は公開しません。1級・準1級や、同じ文字コードを使うPDFフォントの字形差はこの集合照合の対象外です。
+検証依存環境は`.local/tools/pdf/`を再利用します。インストール時も本書の一時領域の設定を適用してください。2020年版の15ページ構造と10級～2級それぞれの累計を検査して2,136字を抽出し、`.local/kanji-audits/grade-reference-2020.json`へ照合結果を出力します。コードが異なる4字は、保存した親字記事の「異体字」欄を検査して別途照合します。この照合だけで通常字のキーを異体字へ流用しません。説明文やPDF本体は公開しません。1級・準1級や、同じ文字コードを使うPDFフォントの字形差はこの集合照合の対象外です。
 
 ### 下つき用の言葉辞書
 

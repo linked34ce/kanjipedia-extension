@@ -38,8 +38,35 @@ export function extractStrokeIndex(html, value) {
     const selected = d.querySelectorAll(
       '#soukakusuChildList > li.current > a[href]',
     );
+    const wrapper = d.querySelector('#contentsWrapper');
+    const empty =
+      lists.length === 0 &&
+      location.page === 1 &&
+      d.querySelectorAll('#contentsWrapper').length === 1 &&
+      JSON.stringify(
+        [...(wrapper?.children ?? [])].map(
+          (n) =>
+            `${n.tagName}${n.id ? `#${n.id}` : n.classList.contains('pagerSection') ? '.pagerSection' : ''}`,
+        ),
+      ) ===
+        JSON.stringify([
+          'UL#soukakusuList',
+          'UL#soukakusuChildList',
+          'P#questionBtn',
+          'H3',
+          'DIV.pagerSection',
+          'DIV#jumpSection',
+        ]) &&
+      wrapper.querySelector(':scope > h3').textContent.trim() ===
+        selected[0]?.textContent.trim() &&
+      wrapper.querySelector('.pagerSection').children.length === 1 &&
+      wrapper.querySelector('.pagerSection').firstElementChild.tagName ===
+        'UL' &&
+      !wrapper.querySelector('.pagerSection').firstElementChild.children
+        .length &&
+      !wrapper.querySelector('.pagerSection').textContent.trim();
     if (
-      lists.length !== 1 ||
+      (lists.length !== 1 && !empty) ||
       selected.length !== 1 ||
       strokeLocation(selected[0].getAttribute('href')).stroke !==
         location.stroke ||
@@ -72,10 +99,14 @@ export function extractStrokeIndex(html, value) {
       )
     )
       throw new Error('総画数索引の末尾が確認できません');
-    const rows = [...lists[0].querySelectorAll(':scope > dd > ul > li')];
+    const rows = empty
+      ? []
+      : [...lists[0].querySelectorAll(':scope > dd > ul > li')];
     if (
-      lists[0].querySelectorAll('li').length !== rows.length ||
-      (!rows.length && (location.page !== 1 || pageLinks.length))
+      (!empty &&
+        (lists[0].querySelectorAll('li').length !== rows.length ||
+          !rows.length)) ||
+      (empty && (pageLinks.length || currents.length))
     )
       throw new Error('総画数索引の項目構造が不正です');
     const records = rows.map((row) => {
