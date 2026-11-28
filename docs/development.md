@@ -258,6 +258,17 @@ node scripts/package-data.js --input data/published/dictionary.json --kanji-inpu
 
 少数調査の`kanji-alias-probes`・`kanji-alias-articles`・`kanji-alias-words`は、それぞれ確認対象6検索・4親字記事・2言葉記事です。既存の共有ゲートと保存応答を使います。採用範囲・保留は[網羅性の記録](kanji-coverage.md#確認済みの別表記をリンクへ反映)、保存記事を使ったブラウザ検証は`node tests/browser-kotoba.js --evidence`を参照してください。
 
+別表記406字の採用後も既存の言葉辞書に現れた未対応19文字は、次の少数調査で確認します。全収録文字を一字ずつ検索する方式ではありません。
+
+```powershell
+node collector/cli.js survey --group kanji-alias-word-probes --max-requests 20
+node collector/cli.js survey --group kanji-alias-word-articles --max-requests 20
+```
+
+後者は保存検索の条件・本文ハッシュ・正常0件・原本内の親字または画像・URLを検査してから、重複しない候補記事だけを取得します。表示件数と実際の行数を別に記録し、ページャーがある未知の構造は拒否します。検索の5xxは正常0件にせず失敗として保存し、候補を作りません。照合記録は`.local/kanji-audits/word-alias-probes.json`、本文は既存の`.local/survey/`に保存します。検索結果だけでは別表記を採用せず、記事の旧字・異体字欄の検査を経て`enrich-aliases-kanji`で反映します。途中停止後も同じコマンドで保存済み応答を再利用できます。
+
+保存した検索の失敗原因を確認して再調査する場合は、`survey --group kanji-alias-word-failed --refresh --max-requests 3`で失敗した検索だけを再取得できます。正常に完了した検索は再取得せず、共有ゲートの待機・拒否・日次枠を維持します。その後、記事確認のコマンドを再実行します。記事の失敗応答は通常のsurveyと同様に保持します。
+
 ### 下つき用の言葉辞書
 
 2026-11-15のユーザー判断に基づき、言葉の表記・読み・URLの対応表を公開対象にします。配布先はGitHubのみとし、Chromeウェブストアへの公開・申請は行いません。説明本文、画像、取得HTML、HTTPヘッダー、認証情報、キューは配布しません。調査で確認したサイトの記載とプロジェクトとしての公開判断は、[サイト確認記録](site-status.md)に分けて記録しています。

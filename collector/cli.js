@@ -27,6 +27,10 @@ import { enrichCollisionContexts } from './kanji-contexts.js';
 import { auditStrokeIndex } from './kanji-audit.js';
 import { enrichCoverageAudit } from './kanji-coverage.js';
 import { enrichKanjiAliases } from './kanji-aliases.js';
+import {
+  wordAliasProbeCharacters,
+  loadAliasProbeTargets,
+} from './kanji-alias-probes.js';
 import { auditReferenceTargets } from './kanji-reference-targets.js';
 import { kanjiSearchURL, exportKanjiSeed } from './kanji-seed.js';
 import {
@@ -99,6 +103,9 @@ try {
     );
     console.log(
       'survey --group kanji-grade-supplement [--max-requests 6]\nenrich-coverage-kanji --run ID (offline; 保存した索引・配当表の照合結果を反映)\nenrich-aliases-kanji --run ID (offline; 索引・配当表・保存記事で確認した別表記を採用)',
+    );
+    console.log(
+      'survey --group kanji-alias-word-probes|kanji-alias-word-articles [--max-requests 20] (未対応19文字の候補検索・記事確認)',
     );
     console.log(
       'survey --group kanji-collisions|kanji-collision-words [--refresh]\nenrich-contexts-kanji --run ID (offline; 確認済みの芸の文脈を保存証跡から補完)',
@@ -204,6 +211,7 @@ try {
       );
     } else if (command === 'survey') {
       const groups = {
+        'kanji-alias-word-probes': wordAliasProbeCharacters.map(kanjiSearchURL),
         'kanji-alias-words': ['0001857000', '0002306400'].map(
           (id) => `https://www.kanjipedia.jp/kotoba/${id}`,
         ),
@@ -295,6 +303,28 @@ try {
           kanjiReadingURL('あ', 2),
         ],
       };
+      if (
+        ['kanji-alias-word-articles', 'kanji-alias-word-failed'].includes(
+          values.group,
+        )
+      ) {
+        const { dictionary } = await loadDictionary(
+          values['kanji-input'] ??
+            path.join(root, 'data/kanji/published/dictionary.json'),
+          { kanji: true },
+        );
+        const probes = await loadAliasProbeTargets(local, dictionary);
+        await writeJSON(
+          path.join(local, 'kanji-audits/word-alias-probes.json'),
+          probes,
+        );
+        groups[values.group] =
+          values.group === 'kanji-alias-word-articles'
+            ? probes.urls
+            : probes.records
+                .filter((r) => r.state === 'http-error')
+                .map((r) => r.source.url);
+      }
       const urls = groups[values.group ?? 'terms'];
 
       if (!urls) throw new Error('Unknown survey group');
