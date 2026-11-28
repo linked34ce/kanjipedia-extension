@@ -8,6 +8,7 @@ import {
   processRun,
   reportRun,
   exportRun,
+  excludeKanjiTail,
 } from '../collector/run.js';
 import { HttpGate } from '../collector/http.js';
 import { readJSON, writeJSON, hash } from '../collector/store.js';
@@ -52,6 +53,127 @@ function fakeGate(bodies, state = {}) {
 
   return { gate, requests };
 }
+
+async function repeatedTail(t) {
+  const directory = await temporaryDirectory(t);
+  const run = runFor();
+  const first = kanjiSearchFixture({
+    total: 4,
+    last: 3,
+    rows: kanjiRow() + kanjiRow('阿', '0000002900'),
+  });
+  const second = kanjiSearchFixture({
+    total: 4,
+    last: 3,
+    page: 2,
+    rows: kanjiRow('亞', '0000000100'),
+  });
+  const { gate, requests } = fakeGate([first, second, first]);
+
+  await assert.rejects(processRun(run, directory, gate), /現在ページ/);
+
+  return { directory, run, requests };
+}
+
+test('利用者が確認した先頭反復の末尾を除外し、重複を加えず完了・再解析・出力できる', async (t) => {
+  const { directory, run, requests } = await repeatedTail(t);
+  const before = await exportRun(run, path.join(directory, 'out'), {
+    partial: true,
+  });
+  const source = await fs.readFile(
+    path.join(before.directory, 'dictionary.json'),
+  );
+  const originalError = run.queue[2].error;
+  const report = await excludeKanjiTail(run, directory, {
+    prefix: 'あ',
+    page: 3,
+    reason: '利用者が範囲外の末尾で先頭反復を確認',
+  });
+
+  assert.equal(report.complete, true);
+  assert.equal(report.prefixes[0].actualTotal, 3);
+  assert.equal(report.prefixes[0].countDifference, -1);
+  assert.deepEqual(report.prefixes[0].missingPages, []);
+  assert.deepEqual(report.prefixes[0].failedPages, []);
+  assert.equal(report.prefixes[0].excludedPages[0].page, 3);
+  assert.equal(report.prefixes[0].excludedPages[0].confirmedBy, 'user');
+  assert.equal(run.queue[2].error, originalError);
+  assert.equal(run.queue[2].parsed, undefined);
+  assert.equal(requests.length, 4);
+  assert.equal(
+    (await processRun(run, directory, null, { reparse: true })).complete,
+    true,
+  );
+  const after = await exportRun(run, path.join(directory, 'out'));
+
+  assert.deepEqual(
+    await fs.readFile(path.join(after.directory, 'dictionary.json')),
+    source,
+  );
+  assert.equal(
+    (await readJSON(path.join(directory, 'out/current.json'))).sha256,
+    after.sha256,
+  );
+});
+
+test('除外は確認理由と末尾の全先行ページを必要とし、不正な除外で完了扱いしない', async (t) => {
+  const { directory, run } = await repeatedTail(t);
+
+  for (const change of [
+    (copy) => {
+      copy.queue[1].parsed.rowCount = 100;
+    },
+    (copy) => {
+      copy.queue[1].state = 'pending';
+    },
+    (copy) => {
+      copy.queue[2].bodyHash = 'a'.repeat(64);
+    },
+    (copy) => {
+      copy.queue[0].parsed.lastPage = 4;
+    },
+  ]) {
+    const copy = structuredClone(run);
+    change(copy);
+    await assert.rejects(
+      excludeKanjiTail(copy, directory, {
+        prefix: 'あ',
+        page: 3,
+        reason: '確認済み',
+      }),
+      /除外記録/,
+    );
+    assert.equal(reportRun(copy).complete, false);
+    assert.equal(copy.queue[2].state, 'failed');
+  }
+  await assert.rejects(
+    excludeKanjiTail(run, directory, { prefix: 'あ', page: 3, reason: '' }),
+    /除外記録/,
+  );
+  await assert.rejects(
+    excludeKanjiTail(run, directory, {
+      prefix: 'あ',
+      page: 2,
+      reason: '確認済み',
+    }),
+    /失敗ページ/,
+  );
+});
+
+test('除外後も保存した反復応答のハッシュを再検証し、改変された証跡を拒否する', async (t) => {
+  const { directory, run } = await repeatedTail(t);
+  await excludeKanjiTail(run, directory, {
+    prefix: 'あ',
+    page: 3,
+    reason: '確認済み',
+  });
+  await fs.appendFile(path.join(directory, '3042-3.html'), '改変');
+
+  await assert.rejects(
+    processRun(run, directory, null),
+    /Saved HTML hash mismatch/,
+  );
+});
 
 test('漢字の複数ページと0件を専用runで完了し、基準辞書を保って安定出力する', async (t) => {
   const directory = await temporaryDirectory(t);

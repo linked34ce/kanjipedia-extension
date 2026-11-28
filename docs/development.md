@@ -12,6 +12,8 @@ GitHub向けの対応表は `data/published/`、その対応表から生成し�
 
 漢字runの特定の読みでページ構造が不整合になった場合は、`resume-kanji --run RUN_ID --prefixes な,に`で他の読みを明示して再開できます。未受入ページと失敗記録は残り、全体は未完了のままです。HTTP拒否・冷却・連続失敗やURLの矛盾による停止は維持します。
 
+利用者が実在しない末尾ページと確認した場合は、`exclude-tail-kanji --run RUN_ID --prefixes と --page 6 --reason "確認理由"`で保存証跡を検証して対象外にできます。候補は追加せず、元の失敗記録と除外理由を保持します。[件数方針の除外条件](kanji-count-policy.md#確認済みの範囲外末尾の除外)に従い、確認済みの範囲だけに使用してください。
+
 漢字辞書のschemaVersion 2は通常文字の`entries`と標準字体画像識別子の`images`を独立して保持します。schemaVersion 1も読み込めます。画像の収集・URL検証・元のimgを保つリンク化の契約は[標準字体画像の漢字リンク](kanji-images.md)を参照してください。`node collector/cli.js reparse-kanji --run RUN_ID --accepted-only`は受入済みページだけをオフライン再解析し、失敗・未受入ページを維持します。解析器更新後に部分辞書を更新する用途で使い、未完了なら従来どおり終了コード2となります。
 
 ## 環境とオフライン検証

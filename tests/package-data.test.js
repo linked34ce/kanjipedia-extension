@@ -124,6 +124,65 @@ test('実件数を採用した漢字manifestの表示件数と符号付き差を
   }
 });
 
+test('確認済みの末尾除外を公開manifestへ残し、生本文と不正な除外を公開しない', async (t) => {
+  const { temporary, input, kanjiInput } = await packageInput(t);
+  const file = path.join(path.dirname(kanjiInput), 'manifest.json');
+  const source = await readJSON(file);
+  const exclusion = {
+    page: 2,
+    kind: 'nonexistent-tail',
+    duplicateOf: 1,
+    confirmedBy: 'user',
+    confirmedAt: '2026-11-28T00:00:00Z',
+    reason: '範囲外の先頭反復を確認',
+    bodyHash: 'a'.repeat(64),
+    body: '非公開の本文',
+  };
+
+  Object.assign(source, {
+    complete: true,
+    countPolicy: 'listed-rows',
+    prefixes: [
+      {
+        prefix: 'ら',
+        total: 2,
+        pages: 2,
+        rows: 1,
+        uniqueURLs: 1,
+        duplicateRows: 0,
+        missingPages: [],
+        failedPages: [],
+        consistent: true,
+        unresolved: 0,
+        actualTotal: 1,
+        countDifference: -1,
+        excludedPages: [exclusion],
+      },
+    ],
+  });
+  source.coverage.kind = 'reading-prefixes';
+  await writeJSON(file, source);
+  const options = {
+    directory: path.join(temporary, 'published'),
+    kanjiDirectory: path.join(temporary, 'kanji-published'),
+    extensionOutput: path.join(temporary, 'extension'),
+    kanjiInput,
+  };
+
+  await packageData(input, options);
+  const publicFile = path.join(options.kanjiDirectory, 'manifest.json');
+  const before = await fs.readFile(publicFile);
+  const published = JSON.parse(before);
+
+  assert.equal(published.complete, true);
+  assert.equal(published.prefixes[0].excludedPages[0].page, 2);
+  assert.equal(published.prefixes[0].excludedPages[0].body, undefined);
+  source.prefixes[0].excludedPages[0].duplicateOf = 2;
+  await writeJSON(file, source);
+  await assert.rejects(packageData(input, options), /除外ページ/);
+  assert.deepEqual(await fs.readFile(publicFile), before);
+});
+
 test('GitHub向けパッケージは対応表と収集範囲だけを公開し、生の証跡を含めない', async (t) => {
   const { temporary, input, manifest, kanjiInput } = await packageInput(t);
 

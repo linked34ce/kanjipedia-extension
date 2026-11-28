@@ -18,6 +18,7 @@ import {
   exportRun,
   addPage,
   jobStem,
+  excludeKanjiTail,
 } from './run.js';
 import { PREFIXES } from './prefixes.js';
 import { searchURL, extractSearch, searchPage } from './extract.js';
@@ -48,6 +49,8 @@ const { positionals, values } = parseArgs({
     'accepted-only': { type: 'boolean' },
     path: { type: 'string' },
     variants: { type: 'string' },
+    page: { type: 'string' },
+    reason: { type: 'string' },
   },
 });
 const command = values.help ? 'help' : (positionals[0] ?? 'help');
@@ -57,6 +60,7 @@ const kanjiCommand = [
   'reparse-kanji',
   'report-kanji',
   'export-kanji',
+  'exclude-tail-kanji',
 ].includes(command);
 const action = kanjiCommand ? command.replace(/-kanji$/, '') : command;
 const local = path.join(root, '.local');
@@ -79,6 +83,9 @@ try {
     throw new Error('--accepted-onlyはreparse-kanji専用です');
 
   if (command === 'help') {
+    console.log(
+      'exclude-tail-kanji --run ID --prefixes 読み --page N --reason 確認理由 (offline; 利用者の確認後のみ)',
+    );
     console.log(
       'survey [--group terms|search|kana|article|target|kotoba-kanji|kanji-articles|kotoba-style] [--refresh] [--max-requests 10]\ncollect [--prefixes あ,か] [--full] [--from-survey] [--seed-page 2] [--max-requests 10]\nresume --run ID [--max-requests 10]\nreparse --run ID (offline)\nreport --run ID\nexport --run ID [--partial]\nexport-kanji-seed (offline; verified partial data)\nbuild [--input FILE] [--kanji-input FILE]\nvalidate [--input FILE] [--kanji-input FILE]\nreview-variants --path /kotoba/0005614200 --variants 白亜,白堊 (offline)\nreset-failures (preserves cooldown and daily budget)',
     );
@@ -310,7 +317,11 @@ try {
       gate.state.consecutiveFailures = 0;
       await gate.save(gate.state);
       print({ reset: true, cooldownUntil: gate.state.cooldownUntil });
-    } else if (['collect', 'resume', 'reparse', 'export'].includes(action)) {
+    } else if (
+      ['collect', 'resume', 'reparse', 'export', 'exclude-tail'].includes(
+        action,
+      )
+    ) {
       let run;
 
       if (action === 'collect') {
@@ -480,7 +491,15 @@ try {
           run.verifiedVariants ?? [],
         );
 
-      if (action === 'export')
+      if (action === 'exclude-tail')
+        print(
+          await excludeKanjiTail(run, runDirectory(run.runId), {
+            prefix: values.prefixes,
+            page: Number(values.page),
+            reason: values.reason,
+          }),
+        );
+      else if (action === 'export')
         print(
           await exportRun(
             run,

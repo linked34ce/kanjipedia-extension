@@ -159,6 +159,107 @@ export function addPage(run, prefix, page) {
     });
 }
 
+function reviewedTail(run, job) {
+  if (run.kind !== 'kanji' || job.state !== 'excluded') return false;
+
+  const review = job.exclusion;
+  const prior = run.queue.filter(
+    (j) => j.prefix === job.prefix && j.page < job.page,
+  );
+  const first = prior.find((j) => j.page === 1);
+  const previous = prior.find((j) => j.page === job.page - 1);
+
+  return (
+    run.kind === 'kanji' &&
+    job.state === 'excluded' &&
+    review?.kind === 'nonexistent-tail' &&
+    review.confirmedBy === 'user' &&
+    review.duplicateOf === 1 &&
+    typeof review.reason === 'string' &&
+    review.reason.trim().length > 0 &&
+    review.reason.length <= 500 &&
+    typeof review.confirmedAt === 'string' &&
+    Number.isFinite(Date.parse(review.confirmedAt)) &&
+    job.status === 200 &&
+    /^[a-f0-9]{64}$/.test(review.bodyHash) &&
+    review.bodyHash === job.bodyHash &&
+    job.bodyHash === first?.bodyHash &&
+    !job.parsed &&
+    job.page > 1 &&
+    first?.parsed?.lastPage === job.page &&
+    prior.length === job.page - 1 &&
+    new Set(prior.map((j) => j.page)).size === prior.length &&
+    prior.every(
+      (j) =>
+        j.state === 'done' &&
+        j.status === 200 &&
+        j.conditions === runAdapter(run).conditions &&
+        j.parsed.lastPage === job.page &&
+        j.parsed.total === first.parsed.total,
+    ) &&
+    previous.parsed.rowCount > 0 &&
+    previous.parsed.rowCount < 100
+  );
+}
+
+async function verifyTailEvidence(run, directory, job) {
+  if (!reviewedTail(run, job)) throw new Stop('末尾ページの除外記録が不正です');
+
+  const first = run.queue.find((j) => j.prefix === job.prefix && j.page === 1);
+  const original = await restorePage(pageFiles(directory, first));
+  const repeated = await restorePage(pageFiles(directory, job));
+  const adapter = runAdapter(run);
+
+  for (const [saved, expected] of [
+    [original, first],
+    [repeated, job],
+  ])
+    if (
+      !saved ||
+      saved.evidence.status !== 200 ||
+      saved.evidence.bodyHash !== expected.bodyHash ||
+      adapter.page(saved.evidence.url, job.prefix) !== expected.page
+    )
+      throw new Stop('末尾ページの除外証跡が一致しません');
+
+  if (original.html !== repeated.html)
+    throw new Stop('末尾ページが先頭ページの反復ではありません');
+
+  parsePage(run, first, original);
+}
+
+// 利用者が確認した、先頭へ戻る実在しない末尾だけを受入対象から外す。
+export async function excludeKanjiTail(
+  run,
+  directory,
+  { prefix, page, reason },
+) {
+  const job = run.queue.find((j) => j.prefix === prefix && j.page === page);
+
+  if (!job || !['failed', 'excluded'].includes(job.state))
+    throw new Stop('除外対象の失敗ページがありません');
+
+  const candidate = {
+    ...job,
+    state: 'excluded',
+    exclusion: job.exclusion ?? {
+      kind: 'nonexistent-tail',
+      confirmedBy: 'user',
+      confirmedAt: new Date().toISOString(),
+      reason,
+      duplicateOf: 1,
+      bodyHash: job.bodyHash,
+    },
+  };
+
+  await verifyTailEvidence(run, directory, candidate);
+  Object.assign(job, candidate);
+  run.complete = reportRun(run).complete;
+  await writeJSON(path.join(directory, 'run.json'), run);
+
+  return reportRun(run);
+}
+
 export function acceptPage(run, job, parsed) {
   if (run.kind === 'kanji') job.parsed = parsed;
 
@@ -251,6 +352,9 @@ export async function processRun(
   const save = () => writeJSON(path.join(directory, 'run.json'), run);
   const adapter = runAdapter(run);
 
+  for (const job of run.queue.filter((j) => j.state === 'excluded'))
+    await verifyTailEvidence(run, directory, job);
+
   if (acceptedOnly && (!reparse || run.kind !== 'kanji'))
     throw new Error('受入済みページの再解析は漢字run専用です');
 
@@ -274,7 +378,10 @@ export async function processRun(
     run.parserVersion = adapter.version;
     // 保存済みの証跡全体を1つの世代として、現在のパーサーで再検証する。
     for (const job of run.queue)
-      if (selected ? selected.has(job) : job.bodyFile) {
+      if (
+        job.state !== 'excluded' &&
+        (selected ? selected.has(job) : job.bodyFile)
+      ) {
         job.state = 'inflight';
         delete job.parsed;
       }
@@ -297,7 +404,7 @@ export async function processRun(
 
     if (cancelled()) throw new Stop('Interrupted; queue saved', 2);
 
-    if (job.state === 'done') continue;
+    if (job.state === 'done' || job.state === 'excluded') continue;
 
     try {
       if (run.kind === 'kanji' && job.conditions !== adapter.conditions)
@@ -368,6 +475,7 @@ export function reportRun(run) {
   const prefixes = run.prefixPlan.map((plan) => {
     const jobs = run.queue.filter((j) => j.prefix === plan.prefix);
     const done = jobs.filter((j) => j.state === 'done');
+    const excluded = jobs.filter((job) => reviewedTail(run, job));
     const total = done[0]?.parsed.total ?? null;
     const pages = done[0]?.parsed.lastPage ?? null;
     const rows = done.reduce((n, j) => n + j.parsed.rowCount, 0);
@@ -378,7 +486,7 @@ export function reportRun(run) {
     const observed = jobs.filter((job) => job.parsed);
     const missingPages = pages
       ? Array.from({ length: pages }, (_, i) => i + 1).filter(
-          (page) => !done.some((j) => j.page === page),
+          (page) => ![...done, ...excluded].some((j) => j.page === page),
         )
       : [1];
     const listedConsistent =
@@ -421,6 +529,14 @@ export function reportRun(run) {
               .sort((a, b) => a - b),
             actualTotal: listedConsistent ? rows : null,
             countDifference: listedConsistent ? rows - total : null,
+            ...(excluded.length
+              ? {
+                  excludedPages: excluded.map(({ page, exclusion }) => ({
+                    page,
+                    ...exclusion,
+                  })),
+                }
+              : {}),
           }
         : {}),
       verification:
@@ -480,7 +596,7 @@ export function reportRun(run) {
     complete:
       prefixes.length > 0 &&
       prefixes.every((p) => !p.missingPages.length && p.consistent) &&
-      run.queue.every((j) => j.state === 'done') &&
+      run.queue.every((j) => j.state === 'done' || reviewedTail(run, j)) &&
       !conflicts.length,
     prefixes,
     records: records.length,

@@ -89,6 +89,47 @@ function kanjiCollectionSummary(source) {
         )
           throw new Error('漢字manifestの未受入ページが不正です');
 
+      let excludedPages;
+
+      if (prefix.excludedPages !== undefined) {
+        if (
+          !Array.isArray(prefix.excludedPages) ||
+          prefix.excludedPages.length !== 1 ||
+          !prefix.consistent ||
+          prefix.missingPages.length ||
+          prefix.excludedPages.some(
+            (item) =>
+              item.page !== prefix.pages ||
+              item.page <= 1 ||
+              item.duplicateOf !== 1 ||
+              item.kind !== 'nonexistent-tail' ||
+              item.confirmedBy !== 'user' ||
+              typeof item.reason !== 'string' ||
+              !item.reason.trim() ||
+              item.reason.length > 500 ||
+              typeof item.confirmedAt !== 'string' ||
+              !Number.isFinite(Date.parse(item.confirmedAt)) ||
+              !/^[a-f0-9]{64}$/.test(item.bodyHash) ||
+              prefix.failedPages?.includes(item.page),
+          )
+        )
+          throw new Error('漢字manifestの除外ページが不正です');
+
+        excludedPages = prefix.excludedPages.map((item) =>
+          Object.fromEntries(
+            [
+              'page',
+              'kind',
+              'duplicateOf',
+              'confirmedBy',
+              'confirmedAt',
+              'reason',
+              'bodyHash',
+            ].map((key) => [key, item[key]]),
+          ),
+        );
+      }
+
       if (
         (prefix.actualTotal !== undefined &&
           prefix.actualTotal !== null &&
@@ -116,29 +157,32 @@ function kanjiCollectionSummary(source) {
       )
         throw new Error('漢字manifestの実件数と収集状態が一致しません');
 
-      return Object.fromEntries(
-        [
-          'prefix',
-          'status',
-          'verification',
-          'reason',
-          'total',
-          'pages',
-          'rows',
-          'uniqueURLs',
-          'duplicateRows',
-          'missingPages',
-          'consistent',
-          'unresolved',
-          'observedRows',
-          'observedUniqueURLs',
-          'observedUnresolved',
-          'failedPages',
-          'unfetchedPages',
-          'actualTotal',
-          'countDifference',
-        ].map((key) => [key, prefix[key]]),
-      );
+      return {
+        ...Object.fromEntries(
+          [
+            'prefix',
+            'status',
+            'verification',
+            'reason',
+            'total',
+            'pages',
+            'rows',
+            'uniqueURLs',
+            'duplicateRows',
+            'missingPages',
+            'consistent',
+            'unresolved',
+            'observedRows',
+            'observedUniqueURLs',
+            'observedUnresolved',
+            'failedPages',
+            'unfetchedPages',
+            'actualTotal',
+            'countDifference',
+          ].map((key) => [key, prefix[key]]),
+        ),
+        ...(excludedPages ? { excludedPages } : {}),
+      };
     });
   }
 
