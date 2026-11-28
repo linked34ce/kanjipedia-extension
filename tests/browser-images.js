@@ -29,13 +29,25 @@ const cases = [
   },
 ];
 
-if (!evidence)
+if (!evidence) {
   cases.push({
     path: '/kotoba/0000000006',
     key: 'nw_0002.png',
     target: '/kanji/0001806600',
     suffix: '',
   });
+  for (const [id, size] of [
+    ['0000000007', '30'],
+    ['0000000008', '60'],
+  ])
+    cases.push({
+      path: `/kotoba/${id}`,
+      key: 'pr_6770.png',
+      source: `/common/images/kanji/${size}/pr_6770.png`,
+      target: '/kanji/0001875800',
+      suffix: '',
+    });
+}
 
 function assertPixel(actual, expected) {
   // 乗算合成の描画で生じる1階調までの丸め差を許容する。
@@ -73,7 +85,7 @@ try {
   for (const item of cases) {
     const source = evidence
       ? await saved(`${origin}${item.path}`)
-      : `<html><meta charset="utf-8"><style>body{font:20px serif}#kotobaArea>p{font-size:60px;line-height:1.2;letter-spacing:.2em}#kotobaArea>p.kotobaYomi{font-size:20px}#kotobaArea img{width:60px;margin-right:10px;vertical-align:-.13em}sup{font-size:45%}</style><body><h3>別見出し</h3><div id="kotobaArea"><p><sup>▲</sup><img src="/common/images/kanji/60/${item.key}">${item.suffix}</p><p class="kotobaYomi">合成の読み</p></div><div id="kotobaOyajiSection"><a href="${item.target}"><img src="/common/images/kanji/120/${item.key}"></a></div></body></html>`;
+      : `<html><meta charset="utf-8"><style>body{font:20px serif}#kotobaArea>p{font-size:60px;line-height:1.2;letter-spacing:.2em}#kotobaArea>p.kotobaYomi{font-size:20px}#kotobaArea img{width:60px;margin-right:10px;vertical-align:-.13em}sup{font-size:45%}</style><body><h3>別見出し</h3><div id="kotobaArea"><p><sup>▲</sup><img src="${item.source ?? `/common/images/kanji/60/${item.key}`}">${item.suffix}</p><p class="kotobaYomi">合成の読み</p></div><div id="kotobaOyajiSection"><a href="${item.target}"><img src="${item.source ?? `/common/images/kanji/120/${item.key}`}"></a></div></body></html>`;
     const dom = new JSDOM(source);
 
     try {
@@ -274,7 +286,7 @@ try {
             ? [
                 {
                   href: `${origin}${item.target}`,
-                  source: `/common/images/kanji/60/${item.key}`,
+                  source: item.source ?? `/common/images/kanji/60/${item.key}`,
                   label: '漢字項目を開く',
                 },
               ]

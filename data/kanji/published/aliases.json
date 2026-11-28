@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "entries": {
     "乘": [
       {
@@ -2114,6 +2114,1163 @@
     "頻": [
       {
         "path": "/kanji/0005982900"
+      }
+    ]
+  },
+  "images": {
+    "/common/images/kanji/30/pr_2F822.png": [
+      {
+        "path": "/kanji/0000970900"
+      }
+    ],
+    "/common/images/kanji/30/pr_2F83F_01.png": [
+      {
+        "path": "/kanji/0003102000"
+      }
+    ],
+    "/common/images/kanji/30/pr_2F83F_02.png": [
+      {
+        "path": "/kanji/0003129900"
+      }
+    ],
+    "/common/images/kanji/30/pr_2F852.png": [
+      {
+        "path": "/kanji/0003497600"
+      }
+    ],
+    "/common/images/kanji/30/pr_2F862.png": [
+      {
+        "path": "/kanji/0005917900"
+      }
+    ],
+    "/common/images/kanji/30/pr_2F884.png": [
+      {
+        "path": "/kanji/0004386300"
+      }
+    ],
+    "/common/images/kanji/30/pr_2F8B2.png": [
+      {
+        "path": "/kanji/0003847600"
+      }
+    ],
+    "/common/images/kanji/30/pr_2F8EA.png": [
+      {
+        "path": "/kanji/0000864600"
+      }
+    ],
+    "/common/images/kanji/30/pr_2F921.png": [
+      {
+        "path": "/kanji/0003011800"
+      }
+    ],
+    "/common/images/kanji/30/pr_4E41.png": [
+      {
+        "path": "/kanji/0001365500"
+      }
+    ],
+    "/common/images/kanji/30/pr_4E73.png": [
+      {
+        "path": "/kanji/0005450500"
+      }
+    ],
+    "/common/images/kanji/30/pr_4F34.png": [
+      {
+        "path": "/kanji/0005736600"
+      }
+    ],
+    "/common/images/kanji/30/pr_4FB5.png": [
+      {
+        "path": "/kanji/0003603100"
+      }
+    ],
+    "/common/images/kanji/30/pr_504F.png": [
+      {
+        "path": "/kanji/0006267400"
+      }
+    ],
+    "/common/images/kanji/30/pr_5167.png": [
+      {
+        "path": "/kanji/0005373100"
+      }
+    ],
+    "/common/images/kanji/30/pr_517C.png": [
+      {
+        "path": "/kanji/0001913700"
+      }
+    ],
+    "/common/images/kanji/30/pr_5190.png": [
+      {
+        "path": "/kanji/0006433700"
+      }
+    ],
+    "/common/images/kanji/30/pr_5224.png": [
+      {
+        "path": "/kanji/0005738200"
+      }
+    ],
+    "/common/images/kanji/30/pr_5238.png": [
+      {
+        "path": "/kanji/0001902500"
+      }
+    ],
+    "/common/images/kanji/30/pr_52DD.png": [
+      {
+        "path": "/kanji/0003404400"
+      }
+    ],
+    "/common/images/kanji/30/pr_534A.png": [
+      {
+        "path": "/kanji/0005726200"
+      }
+    ],
+    "/common/images/kanji/30/pr_5438.png": [
+      {
+        "path": "/kanji/0001377400"
+      }
+    ],
+    "/common/images/kanji/30/pr_54CD.png": [
+      {
+        "path": "/kanji/0001553900"
+      }
+    ],
+    "/common/images/kanji/30/pr_5544.png": [
+      {
+        "path": "/kanji/0004530900"
+      }
+    ],
+    "/common/images/kanji/30/pr_5553.png": [
+      {
+        "path": "/kanji/0001776200"
+      }
+    ],
+    "/common/images/kanji/30/pr_55AB.png": [
+      {
+        "path": "/kanji/0001342300"
+      }
+    ],
+    "/common/images/kanji/30/pr_576A.png": [
+      {
+        "path": "/kanji/0004921700"
+      }
+    ],
+    "/common/images/kanji/30/pr_589C.png": [
+      {
+        "path": "/kanji/0004884900"
+      }
+    ],
+    "/common/images/kanji/30/pr_5A66.png": [
+      {
+        "path": "/kanji/0006049500"
+      }
+    ],
+    "/common/images/kanji/30/pr_5A9B.png": [
+      {
+        "path": "/kanji/0000458300"
+      }
+    ],
+    "/common/images/kanji/30/pr_5ACC.png": [
+      {
+        "path": "/kanji/0001943600"
+      }
+    ],
+    "/common/images/kanji/30/pr_5BB3.png": [
+      {
+        "path": "/kanji/0000853200"
+      }
+    ],
+    "/common/images/kanji/30/pr_5BB5.png": [
+      {
+        "path": "/kanji/0003373700"
+      }
+    ],
+    "/common/images/kanji/30/pr_5C0A.png": [
+      {
+        "path": "/kanji/0004383300"
+      }
+    ],
+    "/common/images/kanji/30/pr_5C0B.png": [
+      {
+        "path": "/kanji/0003706700"
+      }
+    ],
+    "/common/images/kanji/30/pr_5C0E.png": [
+      {
+        "path": "/kanji/0005282100"
+      }
+    ],
+    "/common/images/kanji/30/pr_5C19.png": [
+      {
+        "path": "/kanji/0003358000"
+      }
+    ],
+    "/common/images/kanji/30/pr_5D29.png": [
+      {
+        "path": "/kanji/0006380500"
+      }
+    ],
+    "/common/images/kanji/30/pr_5DE1.png": [
+      {
+        "path": "/kanji/0003246000"
+      }
+    ],
+    "/common/images/kanji/30/pr_5DE8.png": [
+      {
+        "path": "/kanji/0001422400"
+      }
+    ],
+    "/common/images/kanji/30/pr_5E3D.png": [
+      {
+        "path": "/kanji/0006447900"
+      }
+    ],
+    "/common/images/kanji/30/pr_5E64.png": [
+      {
+        "path": "/kanji/0006218900"
+      }
+    ],
+    "/common/images/kanji/30/pr_5E73.png": [
+      {
+        "path": "/kanji/0006192900"
+      }
+    ],
+    "/common/images/kanji/30/pr_5EF6.png": [
+      {
+        "path": "/kanji/0000440400"
+      }
+    ],
+    "/common/images/kanji/30/pr_5F0A.png": [
+      {
+        "path": "/kanji/0006220300"
+      }
+    ],
+    "/common/images/kanji/30/pr_5F31.png": [
+      {
+        "path": "/kanji/0003018400"
+      }
+    ],
+    "/common/images/kanji/30/pr_5F65.png": [
+      {
+        "path": "/kanji/0001996200"
+      }
+    ],
+    "/common/images/kanji/30/pr_5FCD.png": [
+      {
+        "path": "/kanji/0005460700"
+      }
+    ],
+    "/common/images/kanji/30/pr_6025.png": [
+      {
+        "path": "/kanji/0001389600"
+      }
+    ],
+    "/common/images/kanji/30/pr_60C5.png": [
+      {
+        "path": "/kanji/0003510400"
+      }
+    ],
+    "/common/images/kanji/30/pr_6236.png": [
+      {
+        "path": "/kanji/0002022000"
+      }
+    ],
+    "/common/images/kanji/30/pr_623F.png": [
+      {
+        "path": "/kanji/0006428000"
+      }
+    ],
+    "/common/images/kanji/30/pr_6240.png": [
+      {
+        "path": "/kanji/0003281600"
+      }
+    ],
+    "/common/images/kanji/30/pr_6247.png": [
+      {
+        "path": "/kanji/0004066300"
+      }
+    ],
+    "/common/images/kanji/30/pr_6249.png": [
+      {
+        "path": "/kanji/0005835500"
+      }
+    ],
+    "/common/images/kanji/30/pr_6271.png": [
+      {
+        "path": "/kanji/0000071500"
+      }
+    ],
+    "/common/images/kanji/30/pr_62B1.png": [
+      {
+        "path": "/kanji/0006351800"
+      }
+    ],
+    "/common/images/kanji/30/pr_62D2.png": [
+      {
+        "path": "/kanji/0001430100"
+      }
+    ],
+    "/common/images/kanji/30/pr_62F3.png": [
+      {
+        "path": "/kanji/0001918400"
+      }
+    ],
+    "/common/images/kanji/30/pr_6383.png": [
+      {
+        "path": "/kanji/0004242500"
+      }
+    ],
+    "/common/images/kanji/30/pr_63F4.png": [
+      {
+        "path": "/kanji/0000459000"
+      }
+    ],
+    "/common/images/kanji/30/pr_665F.png": [
+      {
+        "path": "/kanji/0003883000"
+      }
+    ],
+    "/common/images/kanji/30/pr_66D9.png": [
+      {
+        "path": "/kanji/0003306200"
+      }
+    ],
+    "/common/images/kanji/30/pr_6770.png": [
+      {
+        "path": "/kanji/0001875800"
+      }
+    ],
+    "/common/images/kanji/30/pr_68DA.png": [
+      {
+        "path": "/kanji/0004572200"
+      }
+    ],
+    "/common/images/kanji/30/pr_6998.png": [
+      {
+        "path": "/kanji/0001665500"
+      }
+    ],
+    "/common/images/kanji/30/pr_69CB.png": [
+      {
+        "path": "/kanji/0002299200"
+      }
+    ],
+    "/common/images/kanji/30/pr_6C8D.png": [
+      {
+        "path": "/kanji/0002091100"
+      }
+    ],
+    "/common/images/kanji/30/pr_6CE1.png": [
+      {
+        "path": "/kanji/0006368300"
+      }
+    ],
+    "/common/images/kanji/30/pr_6D6E.png": [
+      {
+        "path": "/kanji/0006043200"
+      }
+    ],
+    "/common/images/kanji/30/pr_6D88.png": [
+      {
+        "path": "/kanji/0003379400"
+      }
+    ],
+    "/common/images/kanji/30/pr_6E2F.png": [
+      {
+        "path": "/kanji/0002276300"
+      }
+    ],
+    "/common/images/kanji/30/pr_6E38.png": [
+      {
+        "path": "/kanji/0006874400"
+      }
+    ],
+    "/common/images/kanji/30/pr_6E9D.png": [
+      {
+        "path": "/kanji/0002288700"
+      }
+    ],
+    "/common/images/kanji/30/pr_7070.png": [
+      {
+        "path": "/kanji/0000765200"
+      }
+    ],
+    "/common/images/kanji/30/pr_70AE.png": [
+      {
+        "path": "/kanji/0006376700"
+      }
+    ],
+    "/common/images/kanji/30/pr_70DF.png": [
+      {
+        "path": "/kanji/0000464800"
+      }
+    ],
+    "/common/images/kanji/30/pr_7156.png": [
+      {
+        "path": "/kanji/0004650700"
+      }
+    ],
+    "/common/images/kanji/30/pr_72B9.png": [
+      {
+        "path": "/kanji/0006872600"
+      }
+    ],
+    "/common/images/kanji/30/pr_7522.png": [
+      {
+        "path": "/kanji/0002656400"
+      }
+    ],
+    "/common/images/kanji/30/pr_7554.png": [
+      {
+        "path": "/kanji/0005749000"
+      }
+    ],
+    "/common/images/kanji/30/pr_7693.png": [
+      {
+        "path": "/kanji/0002277700"
+      }
+    ],
+    "/common/images/kanji/30/pr_76DB.png": [
+      {
+        "path": "/kanji/0003895300"
+      }
+    ],
+    "/common/images/kanji/30/pr_785D.png": [
+      {
+        "path": "/kanji/0003416100"
+      }
+    ],
+    "/common/images/kanji/30/pr_7A05.png": [
+      {
+        "path": "/kanji/0003939700"
+      }
+    ],
+    "/common/images/kanji/30/pr_7A0B.png": [
+      {
+        "path": "/kanji/0004977100"
+      }
+    ],
+    "/common/images/kanji/30/pr_7A31.png": [
+      {
+        "path": "/kanji/0003385400"
+      }
+    ],
+    "/common/images/kanji/30/pr_7D04.png": [
+      {
+        "path": "/kanji/0006800800"
+      }
+    ],
+    "/common/images/kanji/30/pr_7D1A.png": [
+      {
+        "path": "/kanji/0001394500"
+      }
+    ],
+    "/common/images/kanji/30/pr_7D42.png": [
+      {
+        "path": "/kanji/0003122200"
+      }
+    ],
+    "/common/images/kanji/30/pr_7DE8.png": [
+      {
+        "path": "/kanji/0006275500"
+      }
+    ],
+    "/common/images/kanji/30/pr_7E2B.png": [
+      {
+        "path": "/kanji/0006408800"
+      }
+    ],
+    "/common/images/kanji/30/pr_7FC1.png": [
+      {
+        "path": "/kanji/0000525100"
+      }
+    ],
+    "/common/images/kanji/30/pr_7FCC.png": [
+      {
+        "path": "/kanji/0006997700"
+      }
+    ],
+    "/common/images/kanji/30/pr_7FD2.png": [
+      {
+        "path": "/kanji/0003127100"
+      }
+    ],
+    "/common/images/kanji/30/pr_7FD4.png": [
+      {
+        "path": "/kanji/0003419200"
+      }
+    ],
+    "/common/images/kanji/30/pr_8087.png": [
+      {
+        "path": "/kanji/0004824500"
+      }
+    ],
+    "/common/images/kanji/30/pr_8096.png": [
+      {
+        "path": "/kanji/0003355800"
+      }
+    ],
+    "/common/images/kanji/30/pr_80A9.png": [
+      {
+        "path": "/kanji/0001903200"
+      }
+    ],
+    "/common/images/kanji/30/pr_80DE.png": [
+      {
+        "path": "/kanji/0006371500"
+      }
+    ],
+    "/common/images/kanji/30/pr_812B.png": [
+      {
+        "path": "/kanji/0004564000"
+      }
+    ],
+    "/common/images/kanji/30/pr_820D.png": [
+      {
+        "path": "/kanji/0002977700"
+      }
+    ],
+    "/common/images/kanji/30/pr_885F.png": [
+      {
+        "path": "/kanji/0005273900"
+      }
+    ],
+    "/common/images/kanji/30/pr_8A55.png": [
+      {
+        "path": "/kanji/0005939300"
+      }
+    ],
+    "/common/images/kanji/30/pr_8A95.png": [
+      {
+        "path": "/kanji/0004626800"
+      }
+    ],
+    "/common/images/kanji/30/pr_8AA0.png": [
+      {
+        "path": "/kanji/0003913000"
+      }
+    ],
+    "/common/images/kanji/30/pr_8ABF.png": [
+      {
+        "path": "/kanji/0004833200"
+      }
+    ],
+    "/common/images/kanji/30/pr_8ACB.png": [
+      {
+        "path": "/kanji/0003928300"
+      }
+    ],
+    "/common/images/kanji/30/pr_8B04.png": [
+      {
+        "path": "/kanji/0005238500"
+      }
+    ],
+    "/common/images/kanji/30/pr_8B19.png": [
+      {
+        "path": "/kanji/0001968400"
+      }
+    ],
+    "/common/images/kanji/30/pr_8B1B.png": [
+      {
+        "path": "/kanji/0002324100"
+      }
+    ],
+    "/common/images/kanji/30/pr_8CFC.png": [
+      {
+        "path": "/kanji/0002326300"
+      }
+    ],
+    "/common/images/kanji/30/pr_8DDD.png": [
+      {
+        "path": "/kanji/0001442900"
+      }
+    ],
+    "/common/images/kanji/30/pr_8F44.png": [
+      {
+        "path": "/kanji/0000983700"
+      }
+    ],
+    "/common/images/kanji/30/pr_8FBC.png": [
+      {
+        "path": "/kanji/0002411400"
+      }
+    ],
+    "/common/images/kanji/30/pr_8FC5.png": [
+      {
+        "path": "/kanji/0003699100"
+      }
+    ],
+    "/common/images/kanji/30/pr_8FCE.png": [
+      {
+        "path": "/kanji/0001830800"
+      }
+    ],
+    "/common/images/kanji/30/pr_8FD1.png": [
+      {
+        "path": "/kanji/0001599300"
+      }
+    ],
+    "/common/images/kanji/30/pr_8FD4.png": [
+      {
+        "path": "/kanji/0006258500"
+      }
+    ],
+    "/common/images/kanji/30/pr_8FEA.png": [
+      {
+        "path": "/kanji/0004999800"
+      }
+    ],
+    "/common/images/kanji/30/pr_8FEB.png": [
+      {
+        "path": "/kanji/0005627300"
+      }
+    ],
+    "/common/images/kanji/30/pr_8FED.png": [
+      {
+        "path": "/kanji/0005016900"
+      }
+    ],
+    "/common/images/kanji/30/pr_8FEF.png": [
+      {
+        "path": "/kanji/0005168000"
+      }
+    ],
+    "/common/images/kanji/30/pr_8FF0.png": [
+      {
+        "path": "/kanji/0003224700"
+      }
+    ],
+    "/common/images/kanji/30/pr_8FF7.png": [
+      {
+        "path": "/kanji/0006685100"
+      }
+    ],
+    "/common/images/kanji/30/pr_8FFD.png": [
+      {
+        "path": "/kanji/0004877800"
+      }
+    ],
+    "/common/images/kanji/30/pr_9000.png": [
+      {
+        "path": "/kanji/0004446200"
+      }
+    ],
+    "/common/images/kanji/30/pr_9001.png": [
+      {
+        "path": "/kanji/0004229500"
+      }
+    ],
+    "/common/images/kanji/30/pr_9006.png": [
+      {
+        "path": "/kanji/0001355000"
+      }
+    ],
+    "/common/images/kanji/30/pr_900F.png": [
+      {
+        "path": "/kanji/0005184800"
+      }
+    ],
+    "/common/images/kanji/30/pr_9010.png": [
+      {
+        "path": "/kanji/0004701200"
+      }
+    ],
+    "/common/images/kanji/30/pr_9014.png": [
+      {
+        "path": "/kanji/0005113100"
+      }
+    ],
+    "/common/images/kanji/30/pr_901A.png": [
+      {
+        "path": "/kanji/0004887800"
+      }
+    ],
+    "/common/images/kanji/30/pr_901D.png": [
+      {
+        "path": "/kanji/0003885100"
+      }
+    ],
+    "/common/images/kanji/30/pr_901F.png": [
+      {
+        "path": "/kanji/0004344700"
+      }
+    ],
+    "/common/images/kanji/30/pr_9020.png": [
+      {
+        "path": "/kanji/0004315000"
+      }
+    ],
+    "/common/images/kanji/30/pr_902E.png": [
+      {
+        "path": "/kanji/0004456900"
+      }
+    ],
+    "/common/images/kanji/30/pr_9032.png": [
+      {
+        "path": "/kanji/0003638300"
+      }
+    ],
+    "/common/images/kanji/30/pr_9039.png": [
+      {
+        "path": "/kanji/0004557100"
+      }
+    ],
+    "/common/images/kanji/30/pr_9042.png": [
+      {
+        "path": "/kanji/0003757000"
+      }
+    ],
+    "/common/images/kanji/30/pr_9047.png": [
+      {
+        "path": "/kanji/0001693000"
+      }
+    ],
+    "/common/images/kanji/30/pr_904B.png": [
+      {
+        "path": "/kanji/0000366800"
+      }
+    ],
+    "/common/images/kanji/30/pr_904D.png": [
+      {
+        "path": "/kanji/0006272400"
+      }
+    ],
+    "/common/images/kanji/30/pr_904E.png": [
+      {
+        "path": "/kanji/0000695300"
+      }
+    ],
+    "/common/images/kanji/30/pr_9055.png": [
+      {
+        "path": "/kanji/0000169400"
+      }
+    ],
+    "/common/images/kanji/30/pr_9060.png": [
+      {
+        "path": "/kanji/0000471000"
+      }
+    ],
+    "/common/images/kanji/30/pr_9063.png": [
+      {
+        "path": "/kanji/0001952400"
+      }
+    ],
+    "/common/images/kanji/30/pr_906D.png": [
+      {
+        "path": "/kanji/0004286300"
+      }
+    ],
+    "/common/images/kanji/30/pr_906E.png": [
+      {
+        "path": "/kanji/0002987000"
+      }
+    ],
+    "/common/images/kanji/30/pr_9075.png": [
+      {
+        "path": "/kanji/0003270200"
+      }
+    ],
+    "/common/images/kanji/30/pr_9077.png": [
+      {
+        "path": "/kanji/0004109100"
+      }
+    ],
+    "/common/images/kanji/30/pr_9078.png": [
+      {
+        "path": "/kanji/0004106300"
+      }
+    ],
+    "/common/images/kanji/30/pr_907A.png": [
+      {
+        "path": "/kanji/0000176200"
+      }
+    ],
+    "/common/images/kanji/30/pr_907F.png": [
+      {
+        "path": "/kanji/0005850800"
+      }
+    ],
+    "/common/images/kanji/30/pr_9084.png": [
+      {
+        "path": "/kanji/0001126000"
+      }
+    ],
+    "/common/images/kanji/30/pr_90AA.png": [
+      {
+        "path": "/kanji/0002993400"
+      }
+    ],
+    "/common/images/kanji/30/pr_9115.png": [
+      {
+        "path": "/kanji/0001528500"
+      }
+    ],
+    "/common/images/kanji/30/pr_9130.png": [
+      {
+        "path": "/kanji/0007213100"
+      }
+    ],
+    "/common/images/kanji/30/pr_914C.png": [
+      {
+        "path": "/kanji/0003007700"
+      }
+    ],
+    "/common/images/kanji/30/pr_91E3.png": [
+      {
+        "path": "/kanji/0004801100"
+      }
+    ],
+    "/common/images/kanji/30/pr_92B3.png": [
+      {
+        "path": "/kanji/0000400100"
+      }
+    ],
+    "/common/images/kanji/30/pr_938C.png": [
+      {
+        "path": "/kanji/0000996000"
+      }
+    ],
+    "/common/images/kanji/30/pr_968A.png": [
+      {
+        "path": "/kanji/0004459900"
+      }
+    ],
+    "/common/images/kanji/30/pr_96C5.png": [
+      {
+        "path": "/kanji/0000748700"
+      }
+    ],
+    "/common/images/kanji/30/pr_96C7.png": [
+      {
+        "path": "/kanji/0002067600"
+      }
+    ],
+    "/common/images/kanji/30/pr_97D3.png": [
+      {
+        "path": "/kanji/0001140200"
+      }
+    ],
+    "/common/images/kanji/30/pr_9867.png": [
+      {
+        "path": "/kanji/0002079000"
+      }
+    ],
+    "/common/images/kanji/30/pr_98DC.png": [
+      {
+        "path": "/kanji/0006514700"
+      }
+    ],
+    "/common/images/kanji/30/pr_98E2.png": [
+      {
+        "path": "/kanji/0001228500"
+      }
+    ],
+    "/common/images/kanji/30/pr_98FD.png": [
+      {
+        "path": "/kanji/0006397900"
+      }
+    ],
+    "/common/images/kanji/30/pr_9913.png": [
+      {
+        "path": "/kanji/0000751000"
+      }
+    ],
+    "/common/images/kanji/30/pr_991D.png": [
+      {
+        "path": "/kanji/0003552100"
+      }
+    ],
+    "/common/images/kanji/30/pr_9A30.png": [
+      {
+        "path": "/kanji/0005249400"
+      }
+    ],
+    "/common/images/kanji/30/pr_9BDB.png": [
+      {
+        "path": "/kanji/0004843300"
+      }
+    ],
+    "/common/images/kanji/30/pr_9E9F.png": [
+      {
+        "path": "/kanji/0007221600"
+      }
+    ],
+    "/common/images/kanji/30/pr_9EAD.png": [
+      {
+        "path": "/kanji/0006336600"
+      }
+    ],
+    "/common/images/kanji/30/pr_9EBF.png": [
+      {
+        "path": "/kanji/0006572100"
+      }
+    ],
+    "/common/images/kanji/30/pr_9EDB.png": [
+      {
+        "path": "/kanji/0004468800"
+      }
+    ],
+    "/common/images/kanji/30/pr_9F3B.png": [
+      {
+        "path": "/kanji/0005882200"
+      }
+    ],
+    "/common/images/kanji/30/pr_F909.png": [
+      {
+        "path": "/kanji/0001765100"
+      }
+    ],
+    "/common/images/kanji/30/pr_F99A.png": [
+      {
+        "path": "/kanji/0007294000"
+      }
+    ],
+    "/common/images/kanji/30/pr_F9A2.png": [
+      {
+        "path": "/kanji/0007301600"
+      }
+    ],
+    "/common/images/kanji/30/pr_F9C3.png": [
+      {
+        "path": "/kanji/0007185800"
+      }
+    ],
+    "/common/images/kanji/30/pr_FA3E.png": [
+      {
+        "path": "/kanji/0000859600"
+      }
+    ],
+    "/common/images/kanji/30/pr_FA56.png": [
+      {
+        "path": "/kanji/0004008800"
+      }
+    ],
+    "/common/images/kanji/30/skj_8001.png": [
+      {
+        "path": "/kanji/0000148200"
+      }
+    ],
+    "/common/images/kanji/30/skj_8002.png": [
+      {
+        "path": "/kanji/0000157800"
+      }
+    ],
+    "/common/images/kanji/30/skj_8004.png": [
+      {
+        "path": "/kanji/0000182600"
+      }
+    ],
+    "/common/images/kanji/30/skj_8005.png": [
+      {
+        "path": "/kanji/0000195700"
+      }
+    ],
+    "/common/images/kanji/30/skj_8050.png": [
+      {
+        "path": "/kanji/0000684000"
+      }
+    ],
+    "/common/images/kanji/30/skj_8052.png": [
+      {
+        "path": "/kanji/0000713000"
+      }
+    ],
+    "/common/images/kanji/30/skj_8053.png": [
+      {
+        "path": "/kanji/0000741600"
+      }
+    ],
+    "/common/images/kanji/30/skj_8059.png": [
+      {
+        "path": "/kanji/0000914100"
+      }
+    ],
+    "/common/images/kanji/30/skj_805A.png": [
+      {
+        "path": "/kanji/0000918100"
+      }
+    ],
+    "/common/images/kanji/30/skj_8062.png": [
+      {
+        "path": "/kanji/0001219300"
+      }
+    ],
+    "/common/images/kanji/30/skj_8065.png": [
+      {
+        "path": "/kanji/0001395300"
+      }
+    ],
+    "/common/images/kanji/30/skj_8066.png": [
+      {
+        "path": "/kanji/0001398900"
+      }
+    ],
+    "/common/images/kanji/30/skj_806A.png": [
+      {
+        "path": "/kanji/0001481800"
+      }
+    ],
+    "/common/images/kanji/30/skj_806D.png": [
+      {
+        "path": "/kanji/0001556400"
+      }
+    ],
+    "/common/images/kanji/30/skj_8071.png": [
+      {
+        "path": "/kanji/0001789800"
+      }
+    ],
+    "/common/images/kanji/30/skj_8072.png": [
+      {
+        "path": "/kanji/0001822900"
+      }
+    ],
+    "/common/images/kanji/30/skj_8074.png": [
+      {
+        "path": "/kanji/0001878500"
+      }
+    ],
+    "/common/images/kanji/30/skj_8077.png": [
+      {
+        "path": "/kanji/0001972000"
+      }
+    ],
+    "/common/images/kanji/30/skj_8078.png": [
+      {
+        "path": "/kanji/0002042800"
+      }
+    ],
+    "/common/images/kanji/30/skj_8079.png": [
+      {
+        "path": "/kanji/0002045200"
+      }
+    ],
+    "/common/images/kanji/30/skj_807C.png": [
+      {
+        "path": "/kanji/0002114300"
+      }
+    ],
+    "/common/images/kanji/30/skj_807D.png": [
+      {
+        "path": "/kanji/0002247900"
+      }
+    ],
+    "/common/images/kanji/30/skj_80A3.png": [
+      {
+        "path": "/kanji/0003240200"
+      }
+    ],
+    "/common/images/kanji/30/skj_80A4.png": [
+      {
+        "path": "/kanji/0003243400"
+      }
+    ],
+    "/common/images/kanji/30/skj_80A6.png": [
+      {
+        "path": "/kanji/0004130700"
+      }
+    ],
+    "/common/images/kanji/30/skj_80AA.png": [
+      {
+        "path": "/kanji/0004330600"
+      }
+    ],
+    "/common/images/kanji/30/skj_80AB.png": [
+      {
+        "path": "/kanji/0003167900"
+      }
+    ],
+    "/common/images/kanji/30/skj_80F1.png": [
+      {
+        "path": "/kanji/0004677800"
+      }
+    ],
+    "/common/images/kanji/30/skj_80F4.png": [
+      {
+        "path": "/kanji/0005005300"
+      }
+    ],
+    "/common/images/kanji/30/skj_80F5.png": [
+      {
+        "path": "/kanji/0004704700"
+      }
+    ],
+    "/common/images/kanji/30/skj_8190.png": [
+      {
+        "path": "/kanji/0005735100"
+      }
+    ],
+    "/common/images/kanji/30/skj_8194.png": [
+      {
+        "path": "/kanji/0006082200"
+      }
+    ],
+    "/common/images/kanji/30/skj_8195.png": [
+      {
+        "path": "/kanji/0006167600"
+      }
+    ],
+    "/common/images/kanji/30/skj_8196.png": [
+      {
+        "path": "/kanji/0006169300"
+      }
+    ],
+    "/common/images/kanji/30/skj_8197.png": [
+      {
+        "path": "/kanji/0006170300"
+      }
+    ],
+    "/common/images/kanji/30/skj_8199.png": [
+      {
+        "path": "/kanji/0006511300"
+      }
+    ],
+    "/common/images/kanji/30/skj_81E1.png": [
+      {
+        "path": "/kanji/0006652200"
+      }
+    ],
+    "/common/images/kanji/30/skj_8231.png": [
+      {
+        "path": "/kanji/0006999600"
+      }
+    ],
+    "/common/images/kanji/30/skj_8233.png": [
+      {
+        "path": "/kanji/0006831400"
+      }
+    ],
+    "/common/images/kanji/30/skj_8234.png": [
+      {
+        "path": "/kanji/0006836400"
+      }
+    ],
+    "/common/images/kanji/30/skj_8235.png": [
+      {
+        "path": "/kanji/0006838800"
+      }
+    ],
+    "/common/images/kanji/30/skj_8236.png": [
+      {
+        "path": "/kanji/0006840100"
+      }
+    ],
+    "/common/images/kanji/30/skj_8280.png": [
+      {
+        "path": "/kanji/0007061500"
+      }
+    ],
+    "/common/images/kanji/30/skj_8281.png": [
+      {
+        "path": "/kanji/0007133100"
+      }
+    ],
+    "/common/images/kanji/30/skj_8283.png": [
+      {
+        "path": "/kanji/0007304900"
+      }
+    ],
+    "/common/images/kanji/60/pr_6770.png": [
+      {
+        "path": "/kanji/0001875800"
       }
     ]
   }
