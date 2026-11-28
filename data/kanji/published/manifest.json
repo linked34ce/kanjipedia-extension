@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "parserVersion": "1.4.0",
   "runId": "7c68f429-7936-4917-b644-2d0779e8a704",
-  "generatedAt": "2026-11-28T08:05:48.922Z",
+  "generatedAt": "2026-11-28T09:33:31.453Z",
   "runCreatedAt": "2026-11-18T15:20:54.946Z",
   "startedAt": "2026-11-17T16:27:17.210Z",
   "finishedAt": "2026-11-18T22:46:09.827Z",
@@ -7358,11 +7358,67 @@
       "﨟"
     ],
     "missing": [
-      "読み検索に現れない項目と全収録範囲の根拠",
-      "配当漢字一覧の出典・版と集合照合",
-      "許容字体・異体字・IVSの網羅性"
+      "利用者指定の1級・準1級一覧にある未対応表記の確認・採用",
+      "索引で確認した旧字・別表記の辞書への採用",
+      "索引外の異体字・許容字体・IVSの網羅性"
     ],
-    "pending": []
+    "pending": [],
+    "audit": {
+      "dictionarySha256": "2fa574c9f1ea79e130b3b06ac5c09f6d077ccb98194556dd4ed3e3afa1cc5458",
+      "checkedAt": "2026-11-28T09:33:30.025Z",
+      "checks": [
+        {
+          "scope": "parent-index",
+          "status": "verified",
+          "source": "https://www.kanjipedia.jp/include/popup_soukakusu.html",
+          "referenceItems": 5637,
+          "matchedItems": 5637,
+          "unresolvedItems": 0,
+          "additionalItems": 0,
+          "note": "総画数索引194ページ・全39画数と読み検索の親字URLを照合。"
+        },
+        {
+          "scope": "grade-2-10",
+          "status": "verified",
+          "source": "https://www.kanken.or.jp/kanken/outline/data/outline_degree_national_list20200217.pdf",
+          "referenceItems": 2136,
+          "matchedItems": 2136,
+          "unresolvedItems": 0,
+          "edition": "2020年2月発表・2020年度新配当対応・10～2級",
+          "note": "通常文字2132字と、記事の異体字関係で確認した4字の親字URLが収集済み。"
+        },
+        {
+          "scope": "grade-1-pre1",
+          "status": "incomplete",
+          "source": "https://kanji.jitenon.jp/cat/kyu01",
+          "referenceItems": 3739,
+          "matchedItems": 3374,
+          "unresolvedItems": 365,
+          "note": "利用者指定の非公式1級・準1級一覧をUnicodeキーで照合済み。未対応には画像・別字体等も含まれ、親字の取得漏れとは断定しない。"
+        },
+        {
+          "scope": "variant-spellings",
+          "status": "incomplete",
+          "source": "https://www.kanjipedia.jp/include/popup_kanji.html",
+          "referenceItems": 631,
+          "matchedItems": 631,
+          "unresolvedItems": 0,
+          "note": "索引の添字と転送先で631件の参照を照合。全記事の異体字欄・許容字体の点検と表記の採用は未完了。"
+        },
+        {
+          "scope": "ivs",
+          "status": "unverified",
+          "source": "https://www.kanjipedia.jp/howto/about.html",
+          "observedIVS": 0,
+          "note": "索引の文字列で観測したIVS件数。画像の文字コードや、全記事・全字体でのIVSの有無は推定しない。"
+        }
+      ],
+      "missing": [
+        "利用者指定の1級・準1級一覧にある未対応表記の確認・採用",
+        "索引で確認した旧字・別表記の辞書への採用",
+        "索引外の異体字・許容字体・IVSの網羅性"
+      ]
+    }
   },
   "dictionaryKeys": 5510,
   "sha256": "2fa574c9f1ea79e130b3b06ac5c09f6d077ccb98194556dd4ed3e3afa1cc5458",

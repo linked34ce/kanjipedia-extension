@@ -149,8 +149,8 @@ export async function enrichCoverageAudit(run, local) {
       ? ['総画数索引と読み検索の親字URL差分']
       : []),
     '利用者指定の1級・準1級一覧にある未対応表記の確認・採用',
-    '旧字・異体字の表記と親字URLの確定・採用',
-    '許容字体・IVSの網羅性',
+    '索引で確認した旧字・別表記の辞書への採用',
+    '索引外の異体字・許容字体・IVSの網羅性',
   ];
   const audit = publicCoverageAudit(
     { dictionarySha256, checkedAt: new Date().toISOString(), checks, missing },
