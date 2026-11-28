@@ -2,11 +2,11 @@
   "schemaVersion": 2,
   "parserVersion": "1.4.0",
   "runId": "7c68f429-7936-4917-b644-2d0779e8a704",
-  "generatedAt": "2026-11-18T22:47:18.747Z",
+  "generatedAt": "2026-11-28T07:48:04.812Z",
   "runCreatedAt": "2026-11-18T15:20:54.946Z",
   "startedAt": "2026-11-17T16:27:17.210Z",
   "finishedAt": "2026-11-18T22:46:09.827Z",
-  "complete": false,
+  "complete": true,
   "records": 17002,
   "uniqueURLs": 5637,
   "unresolved": 0,
@@ -415,27 +415,34 @@
     {
       "prefix": "と",
       "status": "target",
-      "verification": "unconfirmed",
+      "verification": "verified",
       "reason": "清音への包含を仮定せず独立に確認する",
       "total": 502,
       "pages": 6,
       "rows": 495,
       "uniqueURLs": 495,
       "duplicateRows": 0,
-      "missingPages": [
-        6
-      ],
-      "consistent": false,
+      "missingPages": [],
+      "consistent": true,
       "unresolved": 0,
       "observedRows": 495,
       "observedUniqueURLs": 495,
       "observedUnresolved": 0,
-      "failedPages": [
-        6
-      ],
+      "failedPages": [],
       "unfetchedPages": [],
-      "actualTotal": null,
-      "countDifference": null
+      "actualTotal": 495,
+      "countDifference": -7,
+      "excludedPages": [
+        {
+          "page": 6,
+          "kind": "nonexistent-tail",
+          "duplicateOf": 1,
+          "confirmedBy": "user",
+          "confirmedAt": "2026-11-28T07:47:40.715Z",
+          "reason": "利用者が範囲外ページ指定時に先頭ページが返る挙動を確認し、対象外として扱うことを了承（2026-11-28）",
+          "bodyHash": "a27fa5a944751d7ad3987ce8b1971928d008bc5a248011b1066e5e144d788eb7"
+        }
+      ]
     },
     {
       "prefix": "な",
@@ -1831,7 +1838,7 @@
     "imageKeys": 17
   },
   "ambiguousCharacters": 1,
-  "unresolvedPages": 1,
+  "unresolvedPages": 0,
   "imageKeys": 126,
   "ambiguousImages": 0,
   "coverage": {
@@ -7355,9 +7362,7 @@
       "配当漢字一覧の出典・版と集合照合",
       "許容字体・異体字・IVSの網羅性"
     ],
-    "pending": [
-      "との未受入ページ: 6"
-    ]
+    "pending": []
   },
   "dictionaryKeys": 5510,
   "sha256": "2fa574c9f1ea79e130b3b06ac5c09f6d077ccb98194556dd4ed3e3afa1cc5458",
