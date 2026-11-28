@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { atomicWrite, readJSON, writeJSON, hash } from './store.js';
 import { Stop, scheduleRetry } from './http.js';
 import { validateDictionary } from '../scripts/dictionary.js';
+import { validateKanjiContexts } from '../shared/kanji-contexts.js';
 import {
   runAdapter,
   baseRecords,
@@ -629,6 +630,11 @@ export async function exportRun(run, outputRoot, { partial = false } = {}) {
 
   await validateDictionary(dictionary, adapter.validation);
 
+  const contextsBody =
+    run.kind === 'kanji' && run.contexts
+      ? `${JSON.stringify(validateKanjiContexts(run.contexts, dictionary), null, 2)}\n`
+      : null;
+
   const body = `${JSON.stringify(dictionary, null, 2)}\n`;
   const directory = path.join(
     outputRoot,
@@ -652,9 +658,18 @@ export async function exportRun(run, outputRoot, { partial = false } = {}) {
     dictionaryKeys: Object.keys(dictionary.entries).length,
     ...kanjiManifestDetails(run, report, dictionary),
     redistribution: 'github-only-user-approved',
+    ...(contextsBody
+      ? {
+          contextsSha256: hash(contextsBody),
+          contextRecords: run.contexts.entries.length,
+        }
+      : {}),
   };
 
   await atomicWrite(path.join(directory, 'dictionary.json'), body);
+  if (contextsBody)
+    await atomicWrite(path.join(directory, 'contexts.json'), contextsBody);
+  else await fs.rm(path.join(directory, 'contexts.json'), { force: true });
   await writeJSON(path.join(directory, 'manifest.json'), manifest);
 
   // 辞書とmanifestの保存が確定するまで、完成世代への参照を更新しない。

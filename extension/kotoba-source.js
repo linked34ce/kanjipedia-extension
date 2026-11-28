@@ -3,9 +3,12 @@ import {
   chooseKanjiCandidate,
   chooseKanjiImageCandidate,
   glyphImageKey,
+  isKanjiGrapheme,
+  safeKanjiPath,
 } from '../shared/kanji.js';
+import { chooseContextualKanji } from '../shared/kanji-contexts.js';
 
-export function linkKotobaDocument(document, dictionary) {
+export function linkKotobaDocument(document, dictionary, contexts) {
   if (
     document.location.origin !== ORIGIN ||
     !/^\/kotoba\/[0-9]{10,11}$/.test(document.location.pathname) ||
@@ -39,6 +42,44 @@ export function linkKotobaDocument(document, dictionary) {
 
   const images = [...heading.children].filter((node) => node.tagName === 'IMG');
 
+  // 注記を除いた表示文字列に対し、文脈対応表の文字位置を照合する。
+  let visibleOffset = 0;
+  const visibleStarts = new Map();
+  const visibleHeading = [...heading.childNodes]
+    .map((node) => {
+      visibleStarts.set(node, visibleOffset);
+      const text =
+        node.nodeType === 8 || node.nodeName === 'SUP'
+          ? ''
+          : node.nodeName === 'IMG'
+            ? '\uFFFC'
+            : node.textContent;
+      visibleOffset += text.length;
+      return text;
+    })
+    .join('');
+  const first = [
+    ...new Intl.Segmenter('ja', { granularity: 'grapheme' }).segment(
+      visibleHeading,
+    ),
+  ].find((item) => !/^[\s〈〉]+$/u.test(item.segment));
+  const sidebars = document.querySelectorAll(
+    '#kotobaOyajiSection #kotobaOyaji',
+  );
+  const sidebar = sidebars[0];
+  const firstAnchor = sidebar?.firstElementChild;
+  const firstPath =
+    sidebars.length === 1 &&
+    sidebar.children.length === 1 &&
+    firstAnchor.tagName === 'A' &&
+    !firstAnchor.children.length &&
+    sidebar.textContent.trim() === first?.segment &&
+    isKanjiGrapheme(first?.segment) &&
+    safeKanjiPath(firstAnchor.getAttribute('href')) ===
+      safeKanjiPath(firstAnchor.href)
+      ? safeKanjiPath(firstAnchor.href)
+      : undefined;
+
   let offset = 0;
   const nodes = [...heading.childNodes].map((node) => {
     const start = offset;
@@ -60,7 +101,20 @@ export function linkKotobaDocument(document, dictionary) {
       ({ node, start, end }) =>
         node.nodeType === 3 && start <= index && index + segment.length <= end,
     );
-    const path = chooseKanjiCandidate(dictionary, segment);
+    const visibleIndex = containing
+      ? visibleStarts.get(containing.node) + index - containing.start
+      : -1;
+    const path =
+      chooseKanjiCandidate(dictionary, segment) ??
+      chooseContextualKanji(dictionary, segment, {
+        heading: visibleHeading,
+        reading: readings[0].children.length
+          ? ''
+          : readings[0].textContent.trim(),
+        index: visibleIndex,
+        contexts,
+        firstPath: visibleIndex === first?.index ? firstPath : undefined,
+      });
 
     if (!containing || !path) continue;
 
@@ -107,6 +161,7 @@ if (typeof document !== 'undefined' && globalThis.__KANJIPEDIA_KANJI_DATA__) {
   const count = linkKotobaDocument(
     document,
     globalThis.__KANJIPEDIA_KANJI_DATA__,
+    globalThis.__KANJIPEDIA_KANJI_CONTEXTS__,
   );
 
   globalThis.__KANJIPEDIA_KANJI_METRICS__ = {

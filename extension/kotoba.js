@@ -1,6 +1,15 @@
 (() => {
   // shared/core.js
   var ORIGIN = "https://www.kanjipedia.jp";
+  function readingKey(value) {
+    let text = value.trim();
+    if (text.startsWith("(") && text.endsWith(")") || text.startsWith("\uFF08") && text.endsWith("\uFF09"))
+      text = text.slice(1, -1);
+    return text.normalize("NFC").replace(
+      /[ぁ-ゖ]/gu,
+      (char) => String.fromCodePoint(char.codePointAt(0) + 96)
+    );
+  }
 
   // shared/kanji.js
   function isKanjiGrapheme(value) {
@@ -42,8 +51,32 @@
     return uniquePath(dictionary.images[key]);
   }
 
+  // shared/kanji-contexts.js
+  function chooseContextualKanji(dictionary, character, { heading, reading, index, contexts, firstPath } = {}) {
+    const single = chooseKanjiCandidate(dictionary, character);
+    if (single) return single;
+    const candidates = dictionary.entries[character];
+    if (!Array.isArray(candidates) || candidates.some((item) => !safeKanjiPath(item.path)))
+      return null;
+    const allowed = new Set(candidates.map((item) => safeKanjiPath(item.path)));
+    if (allowed.size < 2) return null;
+    const paths = /* @__PURE__ */ new Set();
+    if (firstPath !== void 0) {
+      if (!allowed.has(firstPath)) return null;
+      paths.add(firstPath);
+    }
+    if (Array.isArray(contexts?.entries) && typeof reading === "string") {
+      for (const entry of contexts.entries)
+        if (entry.character === character && entry.heading === heading && entry.index === index && entry.reading === readingKey(reading)) {
+          if (!allowed.has(entry.path)) return null;
+          paths.add(entry.path);
+        }
+    }
+    return paths.size === 1 ? [...paths][0] : null;
+  }
+
   // extension/kotoba-source.js
-  function linkKotobaDocument(document2, dictionary) {
+  function linkKotobaDocument(document2, dictionary, contexts) {
     if (document2.location.origin !== ORIGIN || !/^\/kotoba\/[0-9]{10,11}$/.test(document2.location.pathname) || document2.location.search || document2.location.hash || typeof Intl.Segmenter !== "function")
       return 0;
     const areas = document2.querySelectorAll("#kotobaArea");
@@ -59,6 +92,25 @@
     ))
       return 0;
     const images = [...heading.children].filter((node) => node.tagName === "IMG");
+    let visibleOffset = 0;
+    const visibleStarts = /* @__PURE__ */ new Map();
+    const visibleHeading = [...heading.childNodes].map((node) => {
+      visibleStarts.set(node, visibleOffset);
+      const text = node.nodeType === 8 || node.nodeName === "SUP" ? "" : node.nodeName === "IMG" ? "\uFFFC" : node.textContent;
+      visibleOffset += text.length;
+      return text;
+    }).join("");
+    const first = [
+      ...new Intl.Segmenter("ja", { granularity: "grapheme" }).segment(
+        visibleHeading
+      )
+    ].find((item) => !/^[\s〈〉]+$/u.test(item.segment));
+    const sidebars = document2.querySelectorAll(
+      "#kotobaOyajiSection #kotobaOyaji"
+    );
+    const sidebar = sidebars[0];
+    const firstAnchor = sidebar?.firstElementChild;
+    const firstPath = sidebars.length === 1 && sidebar.children.length === 1 && firstAnchor.tagName === "A" && !firstAnchor.children.length && sidebar.textContent.trim() === first?.segment && isKanjiGrapheme(first?.segment) && safeKanjiPath(firstAnchor.getAttribute("href")) === safeKanjiPath(firstAnchor.href) ? safeKanjiPath(firstAnchor.href) : void 0;
     let offset = 0;
     const nodes = [...heading.childNodes].map((node) => {
       const start = offset;
@@ -75,7 +127,14 @@
       const containing = nodes.find(
         ({ node, start, end }) => node.nodeType === 3 && start <= index && index + segment.length <= end
       );
-      const path = chooseKanjiCandidate(dictionary, segment);
+      const visibleIndex = containing ? visibleStarts.get(containing.node) + index - containing.start : -1;
+      const path = chooseKanjiCandidate(dictionary, segment) ?? chooseContextualKanji(dictionary, segment, {
+        heading: visibleHeading,
+        reading: readings[0].children.length ? "" : readings[0].textContent.trim(),
+        index: visibleIndex,
+        contexts,
+        firstPath: visibleIndex === first?.index ? firstPath : void 0
+      });
       if (!containing || !path) continue;
       const range = document2.createRange();
       const anchor = document2.createElement("a");
@@ -107,7 +166,8 @@
     const start = performance.now();
     const count = linkKotobaDocument(
       document,
-      globalThis.__KANJIPEDIA_KANJI_DATA__
+      globalThis.__KANJIPEDIA_KANJI_DATA__,
+      globalThis.__KANJIPEDIA_KANJI_CONTEXTS__
     );
     globalThis.__KANJIPEDIA_KANJI_METRICS__ = {
       count,

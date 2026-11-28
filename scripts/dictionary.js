@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import Ajv from 'ajv';
 import { hash, readJSON } from '../collector/store.js';
 import { isKanjiGrapheme, isGlyphImageKey } from '../shared/kanji.js';
+import { validateKanjiContexts } from '../shared/kanji-contexts.js';
 
 export const root = fileURLToPath(new URL('../', import.meta.url));
 
@@ -85,5 +86,29 @@ export async function loadDictionary(input, options) {
   )
     throw new Error('漢字manifestのスキーマバージョンが一致しません');
 
+  if (options?.kanji) await loadKanjiContexts(input, dictionary);
+
   return { body, dictionary };
+}
+
+export async function loadKanjiContexts(input, dictionary) {
+  const directory = path.dirname(input);
+  const manifest = await readJSON(path.join(directory, 'manifest.json'), {});
+  let body;
+
+  try {
+    body = await fs.readFile(path.join(directory, 'contexts.json'), 'utf8');
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+
+  if (body === undefined && manifest?.contextsSha256 === undefined)
+    return { body: null, dictionary: { schemaVersion: 1, entries: [] } };
+  if (body === undefined || manifest?.contextsSha256 !== hash(body))
+    throw new Error('字形衝突の文脈対応表のハッシュが一致しません');
+
+  return {
+    body,
+    dictionary: validateKanjiContexts(JSON.parse(body), dictionary),
+  };
 }

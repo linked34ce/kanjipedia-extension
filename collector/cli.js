@@ -2,7 +2,11 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { buildExtension } from '../scripts/build.js';
-import { root, loadDictionary } from '../scripts/dictionary.js';
+import {
+  root,
+  loadDictionary,
+  loadKanjiContexts,
+} from '../scripts/dictionary.js';
 import {
   acquireLock,
   readJSON,
@@ -23,6 +27,7 @@ import {
 import { PREFIXES } from './prefixes.js';
 import { searchURL, extractSearch, searchPage } from './extract.js';
 import { reviewVariants } from './review.js';
+import { enrichCollisionContexts } from './kanji-contexts.js';
 import { kanjiSearchURL, exportKanjiSeed } from './kanji-seed.js';
 import {
   kanjiReadingURL,
@@ -61,6 +66,7 @@ const kanjiCommand = [
   'report-kanji',
   'export-kanji',
   'exclude-tail-kanji',
+  'enrich-contexts-kanji',
 ].includes(command);
 const action = kanjiCommand ? command.replace(/-kanji$/, '') : command;
 const local = path.join(root, '.local');
@@ -83,6 +89,9 @@ try {
     throw new Error('--accepted-onlyはreparse-kanji専用です');
 
   if (command === 'help') {
+    console.log(
+      'survey --group kanji-collisions|kanji-collision-words [--refresh]\nenrich-contexts-kanji --run ID (offline; 確認済みの芸の文脈を保存証跡から補完)',
+    );
     console.log(
       'exclude-tail-kanji --run ID --prefixes 読み --page N --reason 確認理由 (offline; 利用者の確認後のみ)',
     );
@@ -180,6 +189,30 @@ try {
           'https://www.kanjipedia.jp/kanji/0007015300',
           'https://www.kanjipedia.jp/kanji/0004072600',
         ],
+        'kanji-collisions': [
+          'https://www.kanjipedia.jp/kotoba/0000462900',
+          'https://www.kanjipedia.jp/kotoba/0000365800',
+          'https://www.kanjipedia.jp/kanji/0000365500',
+          'https://www.kanjipedia.jp/kanji/0001828800',
+        ],
+        'kanji-collision-words': [
+          '0000211800',
+          '0001180700',
+          '0001180800',
+          '0007381300',
+          '0004397800',
+          '0000098300',
+          '0006184300',
+          '0003090000',
+          '0006642200',
+          '0003071100',
+          '0006117400',
+          '0002738900',
+          '0005933900',
+          '0007090200',
+          '0006876700',
+          '0005196100',
+        ].map((id) => `https://www.kanjipedia.jp/kotoba/${id}`),
         'kotoba-style': ['reset', 'common', 'pages', 'sp'].map(
           (name) => `https://www.kanjipedia.jp/common/css/${name}.css`,
         ),
@@ -318,9 +351,14 @@ try {
       await gate.save(gate.state);
       print({ reset: true, cooldownUntil: gate.state.cooldownUntil });
     } else if (
-      ['collect', 'resume', 'reparse', 'export', 'exclude-tail'].includes(
-        action,
-      )
+      [
+        'collect',
+        'resume',
+        'reparse',
+        'export',
+        'exclude-tail',
+        'enrich-contexts',
+      ].includes(action)
     ) {
       let run;
 
@@ -376,6 +414,11 @@ try {
               dictionaryKeys: Object.keys(base.dictionary.entries).length,
               imageKeys: Object.keys(base.dictionary.images ?? {}).length,
             };
+            const contexts = await loadKanjiContexts(
+              values.base,
+              base.dictionary,
+            );
+            if (contexts.body) run.contexts = contexts.dictionary;
             run.baseRecords = Object.entries(base.dictionary.entries).flatMap(
               ([character, candidates]) =>
                 candidates.map(({ path }) => ({
@@ -491,7 +534,11 @@ try {
           run.verifiedVariants ?? [],
         );
 
-      if (action === 'exclude-tail')
+      if (action === 'enrich-contexts') {
+        const result = await enrichCollisionContexts(run, local);
+        await writeJSON(path.join(runDirectory(run.runId), 'run.json'), run);
+        print(result);
+      } else if (action === 'exclude-tail')
         print(
           await excludeKanjiTail(run, runDirectory(run.runId), {
             prefix: values.prefixes,

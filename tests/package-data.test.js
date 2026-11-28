@@ -6,6 +6,102 @@ import path from 'node:path';
 import { packageData } from '../scripts/package-data.js';
 import { hash, readJSON, writeJSON } from '../collector/store.js';
 
+test('字形衝突の文脈表を公開・同梱し、不正な表で公開物を上書きしない', async (t) => {
+  const { temporary, input, kanjiInput } = await packageInput(t);
+  const dictionary = await readJSON(kanjiInput);
+  dictionary.entries.芸 = [
+    { path: '/kanji/0000365500' },
+    { path: '/kanji/0001828800' },
+  ];
+  await writeJSON(kanjiInput, dictionary);
+  const contextsFile = path.join(path.dirname(kanjiInput), 'contexts.json');
+  const manifestFile = path.join(path.dirname(kanjiInput), 'manifest.json');
+  const contexts = {
+    schemaVersion: 1,
+    entries: [
+      {
+        heading: '園芸',
+        reading: 'エンゲイ',
+        character: '芸',
+        index: 1,
+        path: '/kanji/0001828800',
+      },
+    ],
+  };
+  await writeJSON(contextsFile, contexts);
+  const source = {
+    ...(await readJSON(manifestFile)),
+    sha256: hash(await fs.readFile(kanjiInput)),
+    contextsSha256: hash(await fs.readFile(contextsFile)),
+    contextSources: [{ body: '非公開の証跡' }],
+  };
+  await writeJSON(manifestFile, source);
+  const options = {
+    directory: path.join(temporary, 'published'),
+    kanjiDirectory: path.join(temporary, 'kanji-published'),
+    extensionOutput: path.join(temporary, 'extension'),
+    kanjiInput,
+  };
+  await packageData(input, options);
+  const publicFile = path.join(options.kanjiDirectory, 'manifest.json');
+  const published = await readJSON(publicFile);
+  assert.equal(published.contextsSha256, source.contextsSha256);
+  assert.equal(published.contextRecords, 1);
+  assert.equal(published.contextSources, undefined);
+  assert.deepEqual(
+    await readJSON(path.join(options.kanjiDirectory, 'contexts.json')),
+    contexts,
+  );
+  assert.match(
+    await fs.readFile(
+      path.join(options.extensionOutput, 'kanji-data.js'),
+      'utf8',
+    ),
+    /__KANJIPEDIA_KANJI_CONTEXTS__/,
+  );
+  const files = [];
+  for (const directory of [
+    options.directory,
+    options.kanjiDirectory,
+    options.extensionOutput,
+  ])
+    for (const file of await fs.readdir(directory))
+      files.push(path.join(directory, file));
+  const before = await Promise.all(files.map((file) => fs.readFile(file)));
+
+  for (const patch of [{ path: '/kanji/0000000001' }, { body: '本文' }]) {
+    await writeJSON(contextsFile, {
+      schemaVersion: 1,
+      entries: [{ ...contexts.entries[0], ...patch }],
+    });
+    await writeJSON(manifestFile, {
+      ...source,
+      contextsSha256: hash(await fs.readFile(contextsFile)),
+    });
+    await assert.rejects(packageData(input, options), /文脈/);
+    assert.deepEqual(
+      await Promise.all(files.map((file) => fs.readFile(file))),
+      before,
+    );
+  }
+
+  await fs.rm(contextsFile);
+  await writeJSON(manifestFile, { ...source, contextsSha256: undefined });
+  await packageData(input, options);
+  await assert.rejects(
+    fs.access(path.join(options.kanjiDirectory, 'contexts.json')),
+    { code: 'ENOENT' },
+  );
+  assert.equal((await readJSON(publicFile)).contextsSha256, undefined);
+  assert.doesNotMatch(
+    await fs.readFile(
+      path.join(options.extensionOutput, 'kanji-data.js'),
+      'utf8',
+    ),
+    /__KANJIPEDIA_KANJI_CONTEXTS__/,
+  );
+});
+
 async function packageInput(t) {
   const temporary = await temporaryDirectory(t);
   const input = path.join(temporary, 'dictionary.json');

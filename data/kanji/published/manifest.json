@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "parserVersion": "1.4.0",
   "runId": "7c68f429-7936-4917-b644-2d0779e8a704",
-  "generatedAt": "2026-11-28T07:48:04.812Z",
+  "generatedAt": "2026-11-28T08:05:48.922Z",
   "runCreatedAt": "2026-11-18T15:20:54.946Z",
   "startedAt": "2026-11-17T16:27:17.210Z",
   "finishedAt": "2026-11-18T22:46:09.827Z",
@@ -7367,5 +7367,7 @@
   "dictionaryKeys": 5510,
   "sha256": "2fa574c9f1ea79e130b3b06ac5c09f6d077ccb98194556dd4ed3e3afa1cc5458",
   "source": "https://www.kanjipedia.jp",
-  "redistribution": "github-only-user-approved"
+  "redistribution": "github-only-user-approved",
+  "contextsSha256": "8cb236cdadb0e74e5a52ac0a92a172445e0188fef3104a99c292451673fadb1b",
+  "contextRecords": 46
 }

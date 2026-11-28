@@ -25,6 +25,44 @@ const expected = [
 ];
 const variants = new Map([
   [
+    `${origin}/kotoba/0000462900`,
+    {
+      markup: '園芸',
+      reading: 'エンゲイ',
+      links: [
+        { text: '園', href: `${origin}/kanji/0000462400` },
+        { text: '芸', href: `${origin}/kanji/0001828800` },
+      ],
+      collision: true,
+    },
+  ],
+  [
+    `${origin}/kotoba/0000365800`,
+    {
+      markup: '<sup>▲</sup>芸閣',
+      reading: 'ウンカク',
+      sidebar:
+        '<div id="kotobaOyajiSection"><p id="kotobaOyaji"><a href="/kanji/0000365500">芸</a></p></div>',
+      links: [
+        { text: '芸', href: `${origin}/kanji/0000365500` },
+        { text: '閣', href: `${origin}/kanji/0000910200` },
+      ],
+      collision: true,
+    },
+  ],
+  [
+    `${origin}/kotoba/0000098300`,
+    {
+      markup: '〈安芸〉',
+      reading: 'あき',
+      links: [
+        { text: '安', href: `${origin}/kanji/0000097800` },
+        { text: '芸', href: `${origin}/kanji/0001828800` },
+      ],
+      collision: true,
+    },
+  ],
+  [
     `${origin}/kotoba/0000000001`,
     {
       markup:
@@ -95,6 +133,19 @@ try {
 
       styles.set(cssURL, await saved(cssURL));
     }
+
+    for (const [variantURL, variant] of variants) {
+      if (!variant.collision) continue;
+      const dom = new JSDOM(await saved(variantURL));
+      try {
+        dom.window.document
+          .querySelectorAll('script,iframe,object,embed')
+          .forEach((node) => node.remove());
+        variant.html = dom.serialize();
+      } finally {
+        dom.window.close();
+      }
+    }
   }
 
   const extension =
@@ -146,7 +197,9 @@ try {
           return route.fulfill({
             status: 200,
             contentType: 'text/html; charset=utf-8',
-            body: `<meta charset="utf-8"><div id="kotobaArea"><p>${variants.get(requestURL).markup}</p><p class="kotobaYomi">ラセン</p></div>`,
+            body:
+              variants.get(requestURL).html ??
+              `<meta charset="utf-8"><div id="kotobaArea"><p>${variants.get(requestURL).markup}</p><p class="kotobaYomi">${variants.get(requestURL).reading ?? 'ラセン'}</p></div>${variants.get(requestURL).sidebar ?? ''}`,
           });
         if (styles.has(requestURL))
           return route.fulfill({
@@ -154,7 +207,12 @@ try {
             contentType: 'text/css',
             body: styles.get(requestURL),
           });
-        if (expected.some((entry) => entry.href === requestURL))
+        if (
+          [
+            ...expected,
+            ...[...variants.values()].flatMap((variant) => variant.links),
+          ].some((entry) => entry.href === requestURL)
+        )
           return route.fulfill({
             status: 200,
             contentType: 'text/html; charset=utf-8',
@@ -385,6 +443,19 @@ try {
 
           return {
             text: heading.textContent,
+            height: heading.getBoundingClientRect().height,
+            typography: [
+              'fontFamily',
+              'fontSize',
+              'lineHeight',
+              'letterSpacing',
+            ].map((key) => getComputedStyle(heading)[key]),
+            sup: [...heading.querySelectorAll('sup')].map(
+              (node) => node.outerHTML,
+            ),
+            reading: document.querySelector('.kotobaYomi').outerHTML,
+            sidebar:
+              document.querySelector('#kotobaOyajiSection')?.outerHTML ?? '',
             originalLinks: [
               ...heading.querySelectorAll('a:not([data-kanjipedia-kanji])'),
             ].map((node) => node.outerHTML),
@@ -406,6 +477,38 @@ try {
           ...observation,
           requests: requests.slice(before).sort(),
         });
+
+        if (variant.collision) {
+          await page.screenshot({
+            path: path.join(
+              artifacts,
+              `${label}-${new URL(variantURL).pathname.split('/').at(-1)}-${enabled ? 'enabled' : 'baseline'}.png`,
+            ),
+          });
+          if (enabled) {
+            // 衝突字の両候補で、マウスとキーボードから同じタブへ移動する。
+            const index = variant.links.findIndex(
+              (entry) => entry.text === '芸',
+            );
+            for (const action of ['click', 'Enter']) {
+              const anchor = page
+                .locator('a[data-kanjipedia-kanji]')
+                .nth(index);
+              const pageCount = context.pages().length;
+              if (action === 'Enter') await anchor.focus();
+              await Promise.all([
+                page.waitForURL(variant.links[index].href),
+                action === 'click'
+                  ? anchor.click()
+                  : page.keyboard.press('Enter'),
+              ]);
+              assert.equal(context.pages().length, pageCount);
+              await page.locator('a[data-kanjipedia-link]').waitFor();
+              await page.goto(variantURL);
+              await page.locator('a[data-kanjipedia-kanji]').first().waitFor();
+            }
+          }
+        }
       }
 
       assert.deepEqual(errors, []);
@@ -446,7 +549,16 @@ try {
     '操作前の要求全体を比較し、先読みも検出する',
   );
   for (let index = 0; index < variants.size; index++) {
-    for (const key of ['text', 'originalLinks', 'requests'])
+    for (const key of [
+      'text',
+      'height',
+      'typography',
+      'sup',
+      'reading',
+      'sidebar',
+      'originalLinks',
+      'requests',
+    ])
       assert.deepEqual(
         enabled.variants[index][key],
         baseline.variants[index][key],

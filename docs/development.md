@@ -197,6 +197,20 @@ npm run build
 
 ビルドとvalidateは両辞書を独立したスキーマ・ハッシュで検証します。合成fixtureでは`build --input FILE --kanji-input FILE`で両入力を指定できます。公開パッケージでは両方のmanifestが必須で、不正な辞書・ハッシュ・漢字収集範囲では既存の公開物を書き換えません。漢字JSONは互換漢字・IVSを正規化せず、同じ文字の別URLは候補配列で保持し、同一URLの未説明の別字は拒否します。
 
+字形衝突の確認済み文脈は、漢字辞書と同じディレクトリの`contexts.json`に分けて保存します。表記・読み全体・字・UTF-16位置・URLだけを含み、manifestの`contextsSha256`と検証します。ファイル欠落・未参照ファイル・ハッシュ不一致・候補外URL・余分な本文を拒否し、公開物への書き込み前に検証します。`--base`で新しい漢字runを作る際にも継承し、出力・公開用パッケージ・拡張のビルドまで保持します。公開manifestにはハッシュと`contextRecords`を記録します。
+
+「芸」の対応を保存証跡から再生成する手順は次のとおりです。2つの調査グループは合計20記事に限定し、保存済み応答を再利用します。`enrich-contexts-kanji`自体は追加HTTPを行いません。追加16語の意味による判断と根拠は[字形衝突の記録](kanji-collisions.md)を参照してください。
+
+```powershell
+node collector/cli.js survey --group kanji-collisions --max-requests 6
+node collector/cli.js survey --group kanji-collision-words --max-requests 20
+node collector/cli.js enrich-contexts-kanji --run RUN_ID
+node collector/cli.js export-kanji --run RUN_ID
+node scripts/package-data.js --input data/published/dictionary.json --kanji-input data/kanji/generations/RUN_ID/dictionary.json
+```
+
+実行時は同梱文脈とページ内の先頭漢字リンクだけを参照し、追加検索は行いません。保存済みの園芸・芸閣・安芸のHTMLと共通CSSによる検証には`node tests/browser-kotoba.js --evidence`を使います。
+
 ### 下つき用の言葉辞書
 
 2026-11-15のユーザー判断に基づき、言葉の表記・読み・URLの対応表を公開対象にします。配布先はGitHubのみとし、Chromeウェブストアへの公開・申請は行いません。説明本文、画像、取得HTML、HTTPヘッダー、認証情報、キューは配布しません。調査で確認したサイトの記載とプロジェクトとしての公開判断は、[サイト確認記録](site-status.md)に分けて記録しています。

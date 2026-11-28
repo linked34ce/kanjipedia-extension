@@ -3,7 +3,12 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { buildExtension } from './build.js';
-import { root, validateDictionary, loadDictionary } from './dictionary.js';
+import {
+  root,
+  validateDictionary,
+  loadDictionary,
+  loadKanjiContexts,
+} from './dictionary.js';
 import { atomicWrite, hash, readJSON, writeJSON } from '../collector/store.js';
 import { safeKanjiPath } from '../shared/kanji.js';
 
@@ -263,6 +268,7 @@ export async function packageData(
     throw new Error('Source manifest hash mismatch');
 
   const kanji = await loadDictionary(kanjiInput, { kanji: true });
+  const contexts = await loadKanjiContexts(kanjiInput, kanji.dictionary);
   const kanjiSource = await readJSON(
     path.join(path.dirname(kanjiInput), 'manifest.json'),
   );
@@ -308,6 +314,12 @@ export async function packageData(
     sha256: hash(kanji.body),
     source: 'https://www.kanjipedia.jp',
     redistribution: 'github-only-user-approved',
+    ...(contexts.body
+      ? {
+          contextsSha256: hash(contexts.body),
+          contextRecords: contexts.dictionary.entries.length,
+        }
+      : {}),
   };
 
   const manifest = {
@@ -332,6 +344,12 @@ export async function packageData(
   await atomicWrite(path.join(directory, 'dictionary.json'), body);
   await writeJSON(path.join(directory, 'manifest.json'), manifest);
   await atomicWrite(path.join(kanjiDirectory, 'dictionary.json'), kanji.body);
+  if (contexts.body)
+    await atomicWrite(
+      path.join(kanjiDirectory, 'contexts.json'),
+      contexts.body,
+    );
+  else await fs.rm(path.join(kanjiDirectory, 'contexts.json'), { force: true });
   await writeJSON(path.join(kanjiDirectory, 'manifest.json'), kanjiManifest);
 
   return {
