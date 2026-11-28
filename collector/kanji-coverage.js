@@ -145,7 +145,7 @@ export async function enrichCoverageAudit(run, local) {
       matchedItems: matchedReferences,
       unresolvedItems:
         summary.oldURLs + summary.variantURLs - matchedReferences,
-      note: `索引の添字と転送先で${matchedReferences}件の参照を照合。確認済みの文字別表記${Object.keys(aliases?.entries ?? {}).length}文字・画像別表記${Object.keys(aliases?.images ?? {}).length}URLを保持。追加調査は言葉見出しで観測した未対応に絞る。`,
+      note: `索引の添字と転送先で${matchedReferences}件の参照を照合。確認済みの文字別表記${Object.keys(aliases?.entries ?? {}).length}文字・画像別表記${Object.keys(aliases?.images ?? {}).length}URLを保持。追加調査は言葉見出しで観測した未対応に絞る。利用者指定の漢検配当外3字（珎・葫・鈇）は対応対象外。`,
     },
     {
       scope: 'ivs',
@@ -159,7 +159,7 @@ export async function enrichCoverageAudit(run, local) {
     ...(parentMissing || additional
       ? ['総画数索引と読み検索の親字URL差分']
       : []),
-    '言葉見出しで観測した未対応の文字・画像・IVSの確認',
+    '言葉見出しで観測した未対応の文字・画像・IVSの確認（対象外の珎・葫・鈇を除く）',
     '言葉の検索一覧と詳細見出しの表記差・字形衝突の文脈確認',
   ];
   const audit = publicCoverageAudit(
