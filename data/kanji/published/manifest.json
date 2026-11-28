@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "parserVersion": "1.4.0",
   "runId": "7c68f429-7936-4917-b644-2d0779e8a704",
-  "generatedAt": "2026-11-28T09:56:18.135Z",
+  "generatedAt": "2026-11-28T10:09:46.546Z",
   "runCreatedAt": "2026-11-18T15:20:54.946Z",
   "startedAt": "2026-11-17T16:27:17.210Z",
   "finishedAt": "2026-11-18T22:46:09.827Z",
@@ -7365,8 +7365,8 @@
     "pending": [],
     "audit": {
       "dictionarySha256": "2fa574c9f1ea79e130b3b06ac5c09f6d077ccb98194556dd4ed3e3afa1cc5458",
-      "aliasesSha256": "f4cd2b715b57a3ea3b44f485a4ac1636c37efa30c2b7c50e9164626a38be962e",
-      "checkedAt": "2026-11-28T09:56:07.494Z",
+      "aliasesSha256": "fb95845beb57f58fd08bf1e4f733ccdb55726ec94f4af6e1568e1c661ef7b935",
+      "checkedAt": "2026-11-28T10:09:14.371Z",
       "checks": [
         {
           "scope": "parent-index",
@@ -7393,8 +7393,8 @@
           "status": "incomplete",
           "source": "https://kanji.jitenon.jp/cat/kyu01",
           "referenceItems": 3739,
-          "matchedItems": 3380,
-          "unresolvedItems": 359,
+          "matchedItems": 3397,
+          "unresolvedItems": 342,
           "note": "利用者指定の非公式1級・準1級一覧を、採用済み別表記を含むUnicodeキーで照合。未対応を親字の取得漏れとは断定しない。"
         },
         {
@@ -7404,7 +7404,7 @@
           "referenceItems": 631,
           "matchedItems": 631,
           "unresolvedItems": 0,
-          "note": "索引の添字と転送先で631件の参照を照合。別表記406文字を採用。索引画像・全記事の異体字欄・許容字体の確認は未完了。"
+          "note": "索引の添字と転送先で631件の参照を照合。別表記423文字を採用。索引画像・全記事の異体字欄・許容字体の確認は未完了。"
         },
         {
           "scope": "ivs",
@@ -7427,6 +7427,6 @@
   "redistribution": "github-only-user-approved",
   "contextsSha256": "8cb236cdadb0e74e5a52ac0a92a172445e0188fef3104a99c292451673fadb1b",
   "contextRecords": 46,
-  "aliasesSha256": "f4cd2b715b57a3ea3b44f485a4ac1636c37efa30c2b7c50e9164626a38be962e",
-  "aliasCharacters": 406
+  "aliasesSha256": "fb95845beb57f58fd08bf1e4f733ccdb55726ec94f4af6e1568e1c661ef7b935",
+  "aliasCharacters": 423
 }
