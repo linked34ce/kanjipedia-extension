@@ -160,6 +160,47 @@ async function packageInput(t) {
   return { temporary, input, manifest, kanjiInput };
 }
 
+test('網羅性の要約を公開パッケージへ残し、本文混入と辞書が異なる証明を拒否する', async (t) => {
+  const { temporary, input, kanjiInput } = await packageInput(t);
+  const file = path.join(path.dirname(kanjiInput), 'manifest.json');
+  const source = await readJSON(file);
+  source.coverage.audit = {
+    dictionarySha256: source.sha256,
+    checkedAt: '2026-11-28T09:00:00Z',
+    checks: [
+      {
+        scope: 'grade-2-10',
+        status: 'verified',
+        source: 'https://www.kanken.or.jp/kanken/grades/overview/',
+        referenceItems: 1,
+        matchedItems: 1,
+        unresolvedItems: 0,
+        body: '非公開',
+      },
+    ],
+    missing: ['1級・準1級の照合'],
+    headers: { cookie: '非公開' },
+  };
+  await writeJSON(file, source);
+  const options = {
+    directory: path.join(temporary, 'published'),
+    kanjiDirectory: path.join(temporary, 'kanji-published'),
+    extensionOutput: path.join(temporary, 'extension'),
+    kanjiInput,
+  };
+  await packageData(input, options);
+  const publicFile = path.join(options.kanjiDirectory, 'manifest.json');
+  const before = await fs.readFile(publicFile);
+  const audit = JSON.parse(before).coverage.audit;
+  assert.equal(audit.checks[0].referenceItems, 1);
+  assert.equal(audit.checks[0].body, undefined);
+  assert.equal(audit.headers, undefined);
+  source.coverage.audit.dictionarySha256 = 'a'.repeat(64);
+  await writeJSON(file, source);
+  await assert.rejects(packageData(input, options), /網羅性/);
+  assert.deepEqual(await fs.readFile(publicFile), before);
+});
+
 test('実件数を採用した漢字manifestの表示件数と符号付き差を公開し、不整合は拒否する', async (t) => {
   const { temporary, input, kanjiInput } = await packageInput(t);
   const sourceFile = path.join(path.dirname(kanjiInput), 'manifest.json');

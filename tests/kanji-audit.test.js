@@ -10,6 +10,85 @@ import {
 import { temporaryDirectory } from './helpers/files.js';
 import { atomicWrite, hash, writeJSON } from '../collector/store.js';
 import { confirmGradeVariant } from '../scripts/audit-grade-reference.js';
+import { publicCoverageAudit } from '../shared/kanji-coverage.js';
+import { kanjiManifestDetails } from '../collector/run-adapters.js';
+import { extractSupplementList } from '../collector/kanji-supplement.js';
+
+test('利用者指定一覧は全行と画像の明示ラベルを検証し、参照元の文字として区別する', () => {
+  const html =
+    '<h1>漢検１級の配当漢字一覧<span id="kanji_list_count" data-total="2">2</span></h1><div class="kanji_bushu_list"><a href="https://kanji.jitenon.jp/kanjig/3058"><div><p class="big">乂</p></div></a></div><div class="kanji_bushu_list"><a href="https://kanji.jitenon.jp/kanjiy/27711"><div><p class="big"><img src="https://kanji.jitenon.jp/shotairesize/27711.gif" alt="𣶏"></p></div></a></div>';
+  const result = extractSupplementList(html, 'kyu01');
+  assert.deepEqual(
+    result.records.map((r) => [r.character, r.representation]),
+    [
+      ['乂', 'text'],
+      ['𣶏', 'image-alt'],
+    ],
+  );
+  for (const bad of [
+    html.replace('data-total="2"', 'data-total="3"'),
+    html.replace('alt="𣶏"', 'alt=""'),
+    html.replace(
+      'https://kanji.jitenon.jp/kanjig/3058',
+      'https://evil.test/kanjig/3058',
+    ),
+    html.replace('<p class="big">乂</p>', '<p class="big"><ruby>乂</ruby></p>'),
+  ])
+    assert.throws(() => extractSupplementList(bad, 'kyu01'), /配当補助一覧/);
+});
+
+test('検証要約は本文を公開せず、辞書変更後に過去の網羅性判定を流用しない', () => {
+  const dictionary = {
+    schemaVersion: 1,
+    entries: { 一: [{ path: '/kanji/0000209400' }] },
+  };
+  const sha = hash(`${JSON.stringify(dictionary, null, 2)}\n`);
+  const audit = {
+    dictionarySha256: sha,
+    checkedAt: '2026-11-28T09:00:00Z',
+    checks: [
+      {
+        scope: 'parent-index',
+        status: 'verified',
+        source: 'https://www.kanjipedia.jp/sakuin/soukakusu/1',
+        referenceItems: 1,
+        matchedItems: 1,
+        unresolvedItems: 0,
+        body: '非公開',
+      },
+    ],
+    missing: ['異体字の照合'],
+    body: '非公開',
+  };
+  const sanitized = publicCoverageAudit(audit, sha);
+  assert.equal(sanitized.body, undefined);
+  assert.equal(sanitized.checks[0].body, undefined);
+  for (const patch of [
+    { status: 'verified', matchedItems: 0 },
+    { source: 'https://evil.test/' },
+    { unresolvedItems: -1 },
+  ])
+    assert.throws(
+      () =>
+        publicCoverageAudit(
+          { ...audit, checks: [{ ...audit.checks[0], ...patch }] },
+          sha,
+        ),
+      /網羅性/,
+    );
+  assert.throws(() => publicCoverageAudit(audit, 'b'.repeat(64)), /ハッシュ/);
+  const run = { kind: 'kanji', queue: [], full: true, coverageAudit: audit },
+    report = { prefixes: [] };
+  const details = kanjiManifestDetails(run, report, dictionary);
+  assert.deepEqual(details.coverage.audit, sanitized);
+  assert.deepEqual(details.coverage.missing, ['異体字の照合']);
+  const changed = kanjiManifestDetails(run, report, {
+    ...dictionary,
+    entries: {},
+  });
+  assert.equal(changed.coverage.audit, undefined);
+  assert(changed.coverage.missing.includes('配当漢字一覧の出典・版と集合照合'));
+});
 
 test('配当表の別字体は記事の異体字欄で確認し、本文での言及だけでは採用しない', () => {
   const html =
@@ -137,6 +216,20 @@ test('索引と読み検索の差分はURL集合で求め、未取得範囲を�
   ]);
   assert.deepEqual(summary.readingOnlyURLs, ['/kanji/0000000001']);
   assert.equal(summary.missingOldURLs.length, 1);
+  const queue = Array.from({ length: 39 }, (_, i) => ({
+    state: 'done',
+    parsed: { stroke: i + 1, page: 1, lastPage: i === 0 ? 2 : 1, records: [] },
+  }));
+  assert.equal(
+    auditSummary({ queue }, { entries: {} }).complete,
+    false,
+    '全画数があっても途中ページの欠落を見逃さない',
+  );
+  queue.push({
+    state: 'done',
+    parsed: { stroke: 1, page: 2, lastPage: 2, records: [] },
+  });
+  assert.equal(auditSummary({ queue }, { entries: {} }).complete, true);
 });
 
 test('保存済み索引を追加要求なしで再利用し、本文改変時は停止する', async (t) => {

@@ -11,6 +11,7 @@ import {
 } from './dictionary.js';
 import { atomicWrite, hash, readJSON, writeJSON } from '../collector/store.js';
 import { safeKanjiPath } from '../shared/kanji.js';
+import { publicCoverageAudit } from '../shared/kanji-coverage.js';
 
 function kanjiCollectionSummary(source) {
   const result = {};
@@ -309,6 +310,9 @@ export async function packageData(
       characters: coverage.characters,
       missing: coverage.missing,
       pending: coverage.pending,
+      ...(coverage.audit
+        ? { audit: publicCoverageAudit(coverage.audit, hash(kanji.body)) }
+        : {}),
     },
     dictionaryKeys: Object.keys(kanji.dictionary.entries).length,
     sha256: hash(kanji.body),

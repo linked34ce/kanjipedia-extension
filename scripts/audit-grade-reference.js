@@ -88,6 +88,7 @@ export function extractGradeCharacters(pages) {
 export async function auditGradeReference({
   local = path.join(root, '.local'),
   dictionaryInput = path.join(root, 'data/kanji/published/dictionary.json'),
+  dictionaryData,
 } = {}) {
   const meta = await readJSON(
     path.join(local, 'survey', `${hash(referenceURL)}.json`),
@@ -140,9 +141,11 @@ export async function auditGradeReference({
     await loading.destroy();
   }
   const extracted = extractGradeCharacters(pages);
-  const { dictionary, body } = await loadDictionary(dictionaryInput, {
-    kanji: true,
-  });
+  const { dictionary, body } =
+    dictionaryData ??
+    (await loadDictionary(dictionaryInput, {
+      kanji: true,
+    }));
   const equivalents = [];
   for (const [character, parent, id] of [
     ['叱', '𠮟', '0002920800'],

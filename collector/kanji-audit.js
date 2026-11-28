@@ -197,13 +197,27 @@ export function auditSummary(run, dictionary) {
       .map((r) => r.path),
   );
   const byPath = new Map(records.map((r) => [r.path, r]));
+  const pagesComplete = Array.from({ length: 39 }, (_, i) => i + 1).every(
+    (stroke) => {
+      const jobs = done.filter((j) => j.parsed.stroke === stroke);
+      const first = jobs.find((j) => j.parsed.page === 1)?.parsed;
+      return (
+        first &&
+        Number.isSafeInteger(first.lastPage) &&
+        jobs.length === first.lastPage &&
+        new Set(jobs.map((j) => j.parsed.page)).size === first.lastPage &&
+        jobs.every(
+          (j) =>
+            j.parsed.lastPage === first.lastPage &&
+            j.parsed.page >= 1 &&
+            j.parsed.page <= first.lastPage,
+        )
+      );
+    },
+  );
   return {
     complete:
-      run.queue.length > 0 &&
-      done.length === run.queue.length &&
-      new Set(
-        done.filter((j) => j.parsed.page === 1).map((j) => j.parsed.stroke),
-      ).size === 39,
+      run.queue.length > 0 && done.length === run.queue.length && pagesComplete,
     pages: run.queue.length,
     acceptedPages: done.length,
     parentURLs: parents.size,

@@ -5,6 +5,7 @@ import Ajv from 'ajv';
 import { hash, readJSON } from '../collector/store.js';
 import { isKanjiGrapheme, isGlyphImageKey } from '../shared/kanji.js';
 import { validateKanjiContexts } from '../shared/kanji-contexts.js';
+import { publicCoverageAudit } from '../shared/kanji-coverage.js';
 
 export const root = fileURLToPath(new URL('../', import.meta.url));
 
@@ -87,6 +88,8 @@ export async function loadDictionary(input, options) {
     throw new Error('漢字manifestのスキーマバージョンが一致しません');
 
   if (options?.kanji) await loadKanjiContexts(input, dictionary);
+  if (options?.kanji && manifest?.coverage?.audit)
+    publicCoverageAudit(manifest.coverage.audit, hash(body));
 
   return { body, dictionary };
 }

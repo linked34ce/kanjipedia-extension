@@ -229,11 +229,16 @@ node collector/cli.js audit-kanji --run stroke-coverage-20261128 --max-requests 
 ```powershell
 node collector/cli.js survey --group kanji-grade-reference --max-requests 6
 node collector/cli.js survey --group kanji-variants --max-requests 6
+node collector/cli.js survey --group kanji-grade-supplement --max-requests 6
 npm install --prefix .local/tools/pdf pdfjs-dist --no-audit --no-fund --ignore-scripts --cache .local/tools/npm-cache
 node scripts/audit-grade-reference.js
 ```
 
 検証依存環境は`.local/tools/pdf/`を再利用します。インストール時も本書の一時領域の設定を適用してください。2020年版の15ページ構造と10級～2級それぞれの累計を検査して2,136字を抽出し、`.local/kanji-audits/grade-reference-2020.json`へ照合結果を出力します。コードが異なる4字は、保存した親字記事の「異体字」欄を検査して別途照合します。この照合だけで通常字のキーを異体字へ流用しません。説明文やPDF本体は公開しません。1級・準1級や、同じ文字コードを使うPDFフォントの字形差はこの集合照合の対象外です。
+
+`kanji-grade-supplement`は利用者が指定した辞典オンラインの1級・準1級・1/準1級の3一覧です。公式資料と分け、表示件数・実際の行数・固有項目URL・文字ラベルを検査します。参照サイトの画像に明記されたaltは参照元のラベルとして記録し、漢字ペディア画像との対応へ流用しません。画像自体は取得しません。
+
+索引と配当表の照合後は`enrich-coverage-kanji --run RUN_ID`で保存証跡をオフライン検証してrunへ要約を付け、`export-kanji`と`package-data.js`で公開manifestへ反映します。`coverage.audit`は親字URL、2～10級、1級・準1級、別字体、IVSの判定を分けます。辞書のSHA-256に結び付け、`--base`から継承しても辞書が変わった世代では古い完了判定を公開しません。生HTML等は要約に含めません。
 
 ### 下つき用の言葉辞書
 

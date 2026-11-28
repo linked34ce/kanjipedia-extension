@@ -8,6 +8,8 @@ import {
 import { stableDictionary, PARSER_VERSION } from '../shared/core.js';
 import { stableKanjiDictionary, kanjiRecordIdentity } from '../shared/kanji.js';
 import { Stop } from './http.js';
+import { hash } from './store.js';
+import { publicCoverageAudit } from '../shared/kanji-coverage.js';
 
 const adapters = {
   kotoba: {
@@ -58,6 +60,12 @@ export function kanjiManifestDetails(run, report, dictionary) {
   for (const { diagnostic } of diagnostics)
     counts.set(diagnostic, (counts.get(diagnostic) ?? 0) + 1);
 
+  const dictionarySha256 = hash(`${JSON.stringify(dictionary, null, 2)}\n`);
+  const audit =
+    run.coverageAudit?.dictionarySha256 === dictionarySha256
+      ? publicCoverageAudit(run.coverageAudit, dictionarySha256)
+      : undefined;
+
   return {
     coverage: {
       kind: 'reading-prefixes',
@@ -66,10 +74,15 @@ export function kanjiManifestDetails(run, report, dictionary) {
       characters: Object.keys(dictionary.entries),
       missing: [
         ...(run.full ? [] : ['指定外の読み接頭辞']),
-        '読み検索に現れない項目と全収録範囲の根拠',
-        '配当漢字一覧の出典・版と集合照合',
-        '許容字体・異体字・IVSの網羅性',
+        ...(audit
+          ? audit.missing
+          : [
+              '読み検索に現れない項目と全収録範囲の根拠',
+              '配当漢字一覧の出典・版と集合照合',
+              '許容字体・異体字・IVSの網羅性',
+            ]),
       ],
+      ...(audit ? { audit } : {}),
       pending: [...counts]
         .sort()
         .map(([reason, count]) => `${reason}: ${count}行`)

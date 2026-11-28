@@ -29,6 +29,7 @@ import { searchURL, extractSearch, searchPage } from './extract.js';
 import { reviewVariants } from './review.js';
 import { enrichCollisionContexts } from './kanji-contexts.js';
 import { auditStrokeIndex } from './kanji-audit.js';
+import { enrichCoverageAudit } from './kanji-coverage.js';
 import { kanjiSearchURL, exportKanjiSeed } from './kanji-seed.js';
 import {
   kanjiReadingURL,
@@ -68,6 +69,7 @@ const kanjiCommand = [
   'export-kanji',
   'exclude-tail-kanji',
   'enrich-contexts-kanji',
+  'enrich-coverage-kanji',
 ].includes(command);
 const action = kanjiCommand ? command.replace(/-kanji$/, '') : command;
 const local = path.join(root, '.local');
@@ -92,6 +94,9 @@ try {
   if (command === 'help') {
     console.log(
       'audit-kanji [--run ID] [--kanji-input FILE] [--max-requests 10]\nsurvey --group kanji-coverage|kanji-grade-reference|kanji-variants [--max-requests 10]',
+    );
+    console.log(
+      'survey --group kanji-grade-supplement [--max-requests 6]\nenrich-coverage-kanji --run ID (offline; 保存した索引・配当表の照合結果を反映)',
     );
     console.log(
       'survey --group kanji-collisions|kanji-collision-words [--refresh]\nenrich-contexts-kanji --run ID (offline; 確認済みの芸の文脈を保存証跡から補完)',
@@ -158,6 +163,7 @@ try {
         'www.kanjipedia.jp',
         'www.kanken.or.jp',
         'faq-kanken.dga.jp',
+        'kanji.jitenon.jp',
       ],
       state: await readJSON(path.join(local, 'gate.json'), {}),
       save: (state) => writeJSON(path.join(local, 'gate.json'), state),
@@ -193,6 +199,11 @@ try {
       );
     } else if (command === 'survey') {
       const groups = {
+        'kanji-grade-supplement': [
+          'https://kanji.jitenon.jp/cat/kyu01',
+          'https://kanji.jitenon.jp/cat/kyu01j',
+          'https://kanji.jitenon.jp/cat/kyu0101j',
+        ],
         'kanji-grade-reference': [
           'https://faq-kanken.dga.jp/dantai-sprt/faq_detail.html?id=1010040',
           'https://www.kanken.or.jp/kanken/outline/data/outline_degree_national_list20200217.pdf',
@@ -403,6 +414,7 @@ try {
         'export',
         'exclude-tail',
         'enrich-contexts',
+        'enrich-coverage',
       ].includes(action)
     ) {
       let run;
@@ -464,6 +476,8 @@ try {
               base.dictionary,
             );
             if (contexts.body) run.contexts = contexts.dictionary;
+            if (source.coverage?.audit)
+              run.coverageAudit = source.coverage.audit;
             run.baseRecords = Object.entries(base.dictionary.entries).flatMap(
               ([character, candidates]) =>
                 candidates.map(({ path }) => ({
@@ -579,7 +593,11 @@ try {
           run.verifiedVariants ?? [],
         );
 
-      if (action === 'enrich-contexts') {
+      if (action === 'enrich-coverage') {
+        const result = await enrichCoverageAudit(run, local);
+        await writeJSON(path.join(runDirectory(run.runId), 'run.json'), run);
+        print(result);
+      } else if (action === 'enrich-contexts') {
         const result = await enrichCollisionContexts(run, local);
         await writeJSON(path.join(runDirectory(run.runId), 'run.json'), run);
         print(result);
