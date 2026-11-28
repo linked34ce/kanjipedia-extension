@@ -25,6 +25,46 @@ const expected = [
 ];
 const variants = new Map([
   [
+    `${origin}/kotoba/0001857000`,
+    {
+      markup: '<sup>△</sup>欠<sup>▲</sup>缺',
+      reading: 'ケンケツ',
+      links: [
+        { text: '欠', href: `${origin}/kanji/0001854000` },
+        { text: '缺', href: `${origin}/kanji/0001854000` },
+      ],
+      savedArticle: true,
+      interactionText: '缺',
+    },
+  ],
+  [
+    `${origin}/kotoba/0002306400`,
+    {
+      markup: '<sup>▲</sup>膏<sup>▲</sup>肓',
+      reading: 'コウコウ',
+      links: [
+        { text: '膏', href: `${origin}/kanji/0002305500` },
+        { text: '肓', href: `${origin}/kanji/0002189900` },
+      ],
+      savedArticle: true,
+      interactionText: '肓',
+    },
+  ],
+  [
+    `${origin}/kotoba/0000000006`,
+    {
+      markup: '國藝叱填頬剥 國󠄀',
+      links: [
+        { text: '國', href: `${origin}/kanji/0002372600` },
+        { text: '藝', href: `${origin}/kanji/0001828800` },
+        { text: '叱', href: `${origin}/kanji/0002920800` },
+        { text: '填', href: `${origin}/kanji/0005071500` },
+        { text: '頬', href: `${origin}/kanji/0006464900` },
+        { text: '剥', href: `${origin}/kanji/0005630600` },
+      ],
+    },
+  ],
+  [
     `${origin}/kotoba/0000462900`,
     {
       markup: '園芸',
@@ -135,7 +175,7 @@ try {
     }
 
     for (const [variantURL, variant] of variants) {
-      if (!variant.collision) continue;
+      if (!variant.collision && !variant.savedArticle) continue;
       const dom = new JSDOM(await saved(variantURL));
       try {
         dom.window.document
@@ -478,7 +518,7 @@ try {
           requests: requests.slice(before).sort(),
         });
 
-        if (variant.collision) {
+        if (variant.collision || variant.savedArticle) {
           await page.screenshot({
             path: path.join(
               artifacts,
@@ -486,9 +526,9 @@ try {
             ),
           });
           if (enabled) {
-            // 衝突字の両候補で、マウスとキーボードから同じタブへ移動する。
+            // 衝突字と確認済み別表記で、マウスとキーボードから同じタブへ移動する。
             const index = variant.links.findIndex(
-              (entry) => entry.text === '芸',
+              (entry) => entry.text === (variant.interactionText ?? '芸'),
             );
             for (const action of ['click', 'Enter']) {
               const anchor = page
