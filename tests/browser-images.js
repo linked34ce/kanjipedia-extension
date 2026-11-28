@@ -47,6 +47,17 @@ if (!evidence) {
       target: '/kanji/0001875800',
       suffix: '',
     });
+  for (const [id, key, target] of [
+    ['0000000009', 'pr_2F83F_01.png', '/kanji/0003102000'],
+    ['0000000010', 'pr_2F83F_02.png', '/kanji/0003129900'],
+  ])
+    cases.push({
+      path: `/kotoba/${id}`,
+      key,
+      source: `/common/images/kanji/30/${key}`,
+      target,
+      suffix: '',
+    });
 }
 
 function assertPixel(actual, expected) {

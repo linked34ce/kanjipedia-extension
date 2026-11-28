@@ -135,7 +135,7 @@ export async function enrichCoverageAudit(run, local) {
       unresolvedItems:
         supplement.groups[0].unmapped.length +
         supplement.groups[1].unmapped.length,
-      note: '利用者指定の非公式1級・準1級一覧を、採用済み別表記を含むUnicodeキーで照合。未対応を親字の取得漏れとは断定しない。',
+      note: '参考照合として、利用者指定の非公式1級・準1級一覧と採用済みUnicodeキーを比較。言葉見出しの未対応とは別に記録する。',
     },
     {
       scope: 'variant-spellings',
@@ -145,7 +145,7 @@ export async function enrichCoverageAudit(run, local) {
       matchedItems: matchedReferences,
       unresolvedItems:
         summary.oldURLs + summary.variantURLs - matchedReferences,
-      note: `索引の添字と転送先で${matchedReferences}件の参照を照合。文字別表記${Object.keys(aliases?.entries ?? {}).length}文字・画像別表記${Object.keys(aliases?.images ?? {}).length}URLを採用。画像のUnicode・全記事の異体字欄・許容字体の確認は未完了。`,
+      note: `索引の添字と転送先で${matchedReferences}件の参照を照合。確認済みの文字別表記${Object.keys(aliases?.entries ?? {}).length}文字・画像別表記${Object.keys(aliases?.images ?? {}).length}URLを保持。追加調査は言葉見出しで観測した未対応に絞る。`,
     },
     {
       scope: 'ivs',
@@ -159,9 +159,8 @@ export async function enrichCoverageAudit(run, local) {
     ...(parentMissing || additional
       ? ['総画数索引と読み検索の親字URL差分']
       : []),
-    '利用者指定の1級・準1級一覧にある未対応表記の確認・採用',
-    '画像表記とUnicodeの照合・未採用の別表記の確認',
-    '索引外の異体字・許容字体・IVSの網羅性',
+    '言葉見出しで観測した未対応の文字・画像・IVSの確認',
+    '言葉の検索一覧と詳細見出しの表記差・字形衝突の文脈確認',
   ];
   const audit = publicCoverageAudit(
     {

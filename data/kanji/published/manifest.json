@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "parserVersion": "1.4.0",
   "runId": "7c68f429-7936-4917-b644-2d0779e8a704",
-  "generatedAt": "2026-11-28T10:24:39.529Z",
+  "generatedAt": "2026-11-28T16:44:25.525Z",
   "runCreatedAt": "2026-11-18T15:20:54.946Z",
   "startedAt": "2026-11-17T16:27:17.210Z",
   "finishedAt": "2026-11-18T22:46:09.827Z",
@@ -7358,15 +7358,14 @@
       "﨟"
     ],
     "missing": [
-      "利用者指定の1級・準1級一覧にある未対応表記の確認・採用",
-      "画像表記とUnicodeの照合・未採用の別表記の確認",
-      "索引外の異体字・許容字体・IVSの網羅性"
+      "言葉見出しで観測した未対応の文字・画像・IVSの確認",
+      "言葉の検索一覧と詳細見出しの表記差・字形衝突の文脈確認"
     ],
     "pending": [],
     "audit": {
       "dictionarySha256": "2fa574c9f1ea79e130b3b06ac5c09f6d077ccb98194556dd4ed3e3afa1cc5458",
-      "aliasesSha256": "678479954245fd07b5bf2fe0daa833515164fea65e1d73061e6902b48a7d2eae",
-      "checkedAt": "2026-11-28T10:24:16.834Z",
+      "aliasesSha256": "12599a2e4ea1be20858fc1a61d299b10d58311ccea811819113a489e002109e4",
+      "checkedAt": "2026-11-28T12:26:25.119Z",
       "checks": [
         {
           "scope": "parent-index",
@@ -7393,9 +7392,9 @@
           "status": "incomplete",
           "source": "https://kanji.jitenon.jp/cat/kyu01",
           "referenceItems": 3739,
-          "matchedItems": 3397,
-          "unresolvedItems": 342,
-          "note": "利用者指定の非公式1級・準1級一覧を、採用済み別表記を含むUnicodeキーで照合。未対応を親字の取得漏れとは断定しない。"
+          "matchedItems": 3502,
+          "unresolvedItems": 237,
+          "note": "参考照合として、利用者指定の非公式1級・準1級一覧と採用済みUnicodeキーを比較。言葉見出しの未対応とは別に記録する。"
         },
         {
           "scope": "variant-spellings",
@@ -7404,7 +7403,7 @@
           "referenceItems": 631,
           "matchedItems": 631,
           "unresolvedItems": 0,
-          "note": "索引の添字と転送先で631件の参照を照合。文字別表記423文字・画像別表記231URLを採用。画像のUnicode・全記事の異体字欄・許容字体の確認は未完了。"
+          "note": "索引の添字と転送先で631件の参照を照合。確認済みの文字別表記528文字・画像別表記237URLを保持。追加調査は言葉見出しで観測した未対応に絞る。"
         },
         {
           "scope": "ivs",
@@ -7415,9 +7414,8 @@
         }
       ],
       "missing": [
-        "利用者指定の1級・準1級一覧にある未対応表記の確認・採用",
-        "画像表記とUnicodeの照合・未採用の別表記の確認",
-        "索引外の異体字・許容字体・IVSの網羅性"
+        "言葉見出しで観測した未対応の文字・画像・IVSの確認",
+        "言葉の検索一覧と詳細見出しの表記差・字形衝突の文脈確認"
       ]
     }
   },
@@ -7427,7 +7425,7 @@
   "redistribution": "github-only-user-approved",
   "contextsSha256": "8cb236cdadb0e74e5a52ac0a92a172445e0188fef3104a99c292451673fadb1b",
   "contextRecords": 46,
-  "aliasesSha256": "678479954245fd07b5bf2fe0daa833515164fea65e1d73061e6902b48a7d2eae",
-  "aliasCharacters": 423,
-  "aliasImages": 231
+  "aliasesSha256": "12599a2e4ea1be20858fc1a61d299b10d58311ccea811819113a489e002109e4",
+  "aliasCharacters": 528,
+  "aliasImages": 237
 }

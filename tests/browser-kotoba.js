@@ -25,6 +25,17 @@ const expected = [
 ];
 const variants = new Map([
   [
+    `${origin}/kotoba/0000000011`,
+    {
+      markup: '<sup>▲</sup>唹<sup>▲</sup>囮',
+      reading: '合成の読み',
+      links: [
+        { text: '唹', href: `${origin}/kanji/0000501600` },
+        { text: '囮', href: `${origin}/kanji/0000644700` },
+      ],
+    },
+  ],
+  [
     `${origin}/kotoba/0001857000`,
     {
       markup: '<sup>△</sup>欠<sup>▲</sup>缺',
