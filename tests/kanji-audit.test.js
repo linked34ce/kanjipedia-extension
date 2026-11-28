@@ -14,10 +14,69 @@ import { confirmGradeVariant } from '../scripts/audit-grade-reference.js';
 import { publicCoverageAudit } from '../shared/kanji-coverage.js';
 import { kanjiManifestDetails } from '../collector/run-adapters.js';
 import { extractSupplementList } from '../collector/kanji-supplement.js';
+import { Stop } from '../collector/http.js';
+
+test('索引の拒否応答を保持し、通常の再開で追加要求しない', async (t) => {
+  const local = await temporaryDirectory(t);
+  let requests = 0;
+  const gate = {
+    used: 0,
+    ensureRobots: async () => {},
+    get: async () => {
+      requests++;
+      throw new Stop('Access blocked: HTTP 403');
+    },
+  };
+  const options = { local, id: 'blocked', gate, dictionary: { entries: {} } };
+  await assert.rejects(auditStrokeIndex(options), /Access blocked/);
+  await assert.rejects(auditStrokeIndex(options), /拒否応答/);
+  assert.equal(requests, 1);
+});
 import {
   referenceTarget,
   verifyReferenceEvidence,
+  auditReferenceTargets,
 } from '../collector/kanji-reference-targets.js';
+
+test('参照先取得の5xxを保存して停止し、通常の再開では再取得しない', async (t) => {
+  const local = await temporaryDirectory(t),
+    id = 'references-test';
+  const record = {
+    kind: 'variant',
+    path: '/kanji/other/0006906600',
+    character: '予',
+  };
+  const queue = Array.from({ length: 39 }, (_, i) => ({
+    state: 'done',
+    parsed: {
+      stroke: i + 1,
+      page: 1,
+      lastPage: 1,
+      records: i === 0 ? [record] : [],
+    },
+  }));
+  await writeJSON(path.join(local, 'kanji-audits', id, 'run.json'), { queue });
+  let requests = 0;
+  const gate = {
+    ensureRobots: async () => {},
+    get: async (url) => {
+      requests++;
+      const error = new Error('HTTP 500');
+      error.response = {
+        url,
+        status: 500,
+        headers: {},
+        body: 'エラー',
+        fetchedAt: '2026-11-28T09:00:00Z',
+      };
+      throw error;
+    },
+  };
+  const options = { local, id, gate, dictionary: { entries: {} } };
+  await assert.rejects(auditReferenceTargets(options), /HTTP 500/);
+  await assert.rejects(auditReferenceTargets(options), /転送先/);
+  assert.equal(requests, 1);
+});
 
 test('転送先の対応は保存HTTP証跡にも照合し、本文改変を見逃さない', async (t) => {
   const local = await temporaryDirectory(t),

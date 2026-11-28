@@ -328,6 +328,8 @@ export async function auditStrokeIndex({
         continue;
       }
       if (!evidence) {
+        if (job.blocked)
+          throw new Stop(`索引の拒否応答を保持しています: ${job.error}`);
         await gate.ensureRobots(ORIGIN);
         if (job.attempts >= 3) throw new Stop('索引取得の試行上限です');
         job.state = 'inflight';
@@ -350,6 +352,7 @@ export async function auditStrokeIndex({
           if (gate.used > used) job.attempts++;
           job.state = error.code === 2 ? 'pending' : 'failed';
           job.error = error.message;
+          job.blocked = error.code === 3 && !error.retryable;
           await save();
           if (error.retryable && job.attempts < 3)
             await scheduleRetry(gate, job.attempts);

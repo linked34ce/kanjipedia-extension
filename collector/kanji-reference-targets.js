@@ -76,6 +76,7 @@ export async function auditReferenceTargets({
   id,
   gate,
   dictionary,
+  refresh = false,
   print = () => {},
 }) {
   if (!/^[A-Za-z0-9-]+$/.test(id))
@@ -102,11 +103,31 @@ export async function auditReferenceTargets({
     )
       throw new Error('索引にない旧字参照です');
     const url = `${ORIGIN}${job.record.path}/`;
+    if (refresh) job.response = undefined;
     const cached = Boolean(job.response);
     try {
       if (!job.response) {
+        if (job.state === 'failed' && !refresh)
+          throw new Error(
+            '前回の参照取得が失敗しています。証跡を確認して--refreshで再調査してください',
+          );
         await gate.ensureRobots(ORIGIN);
-        const response = await gate.get(url, { followRedirects: false });
+        let response;
+        try {
+          response = await gate.get(url, { followRedirects: false });
+        } catch (error) {
+          if (error.response) {
+            job.response = {
+              url: error.response.url,
+              status: error.response.status,
+              headers: { location: error.response.headers.location },
+              fetchedAt: error.response.fetchedAt,
+              bodyHash: hash(error.response.body),
+            };
+            await save();
+          }
+          throw error;
+        }
         job.response = {
           url: response.url,
           status: response.status,
@@ -118,8 +139,9 @@ export async function auditReferenceTargets({
       }
       if (job.response.url !== url)
         throw new Error('旧字参照の取得URLが一致しません');
+      const parentPath = referenceTarget(job.response, dictionary);
       await verifyReferenceEvidence(local, job.response);
-      job.parentPath = referenceTarget(job.response, dictionary);
+      job.parentPath = parentPath;
       job.state = 'done';
       job.error = undefined;
       await save();

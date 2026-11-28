@@ -200,6 +200,7 @@ try {
           gate,
           dictionary,
           cancelled: () => cancelled,
+          refresh: Boolean(values.refresh),
           print,
         }),
       );

@@ -226,7 +226,7 @@ node collector/cli.js audit-kanji --run stroke-coverage-20261128 --max-requests 
 
 索引の親字URLは10桁、`other`参照は確認済みの10～11桁を扱います。十二画6ページ目の皓の旧字参照`/kanji/other/00022778001/`で11桁を確認しました。これは照合用の参照URLであり、拡張の漢字リンク先や原本の親字URLを11桁へ拡張する変更ではありません。
 
-旧字の添字が指す親字表記を、索引内の一意な親字URLへ照合します。画像は実際の画像URL同士で照合し、ファイル名から文字コードを作りません。添字だけでは決められない参照は、索引完了後に`audit-kanji-references --run ID --max-requests 10`で転送先を調べます。Locationを保存するだけでHTTPへの降格や別オリジンへ転送せず、収集済みの親字URLに限って照合します。要求・robots・拒否検査は共有ゲートを通し、元のHTTP証跡ともハッシュ・日時・Locationを検証します。参照キューは同じ索引runの`references.json`に保存します。
+旧字の添字が指す親字表記を、索引内の一意な親字URLへ照合します。画像は実際の画像URL同士で照合し、ファイル名から文字コードを作りません。添字だけでは決められない参照は、索引完了後に`audit-kanji-references --run ID --max-requests 10`で転送先を調べます。Locationを保存するだけでHTTPへの降格や別オリジンへ転送せず、収集済みの親字URLに限って照合します。要求・robots・拒否検査は共有ゲートを通し、元のHTTP証跡ともハッシュ・日時・Locationを検証します。参照キューは同じ索引runの`references.json`に保存します。取得失敗も保存し、通常の再開では再取得しません。原因を確認して再調査する場合だけ`--refresh`を明示します。共有ゲートの冷却・拒否・失敗停止は維持します。
 
 公式配当表の調査・オフライン照合には次を使います。PDFは可逆なbase64と明示的な`bodyEncoding`でローカル保存します。バイナリ指定でも拒否画面・robots・日次枠の検査を保ちます。
 
@@ -234,7 +234,7 @@ node collector/cli.js audit-kanji --run stroke-coverage-20261128 --max-requests 
 node collector/cli.js survey --group kanji-grade-reference --max-requests 6
 node collector/cli.js survey --group kanji-variants --max-requests 6
 node collector/cli.js survey --group kanji-grade-supplement --max-requests 6
-npm install --prefix .local/tools/pdf pdfjs-dist --no-audit --no-fund --ignore-scripts --cache .local/tools/npm-cache
+npm install --prefix .local/tools/pdf pdfjs-dist@6.5.438 --no-audit --no-fund --ignore-scripts --cache .local/tools/npm-cache
 node scripts/audit-grade-reference.js
 ```
 
