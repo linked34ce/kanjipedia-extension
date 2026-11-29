@@ -37,7 +37,10 @@ test('validateはmanifestと一致する辞書を受け入れ、構造が正し�
     sha256: hash(await fs.readFile(input)),
   });
 
-  assert.deepEqual(JSON.parse((await validate(input)).stdout), { valid: true });
+  assert.deepEqual(JSON.parse((await validate(input)).stdout), {
+    valid: true,
+    kanjiValid: true,
+  });
 
   const dictionary = JSON.parse(await fs.readFile(input, 'utf8'));
 
@@ -55,7 +58,10 @@ test('validateはmanifestと一致する辞書を受け入れ、構造が正し�
 test('validateはmanifestのない合成辞書を検証でき、生成物を書き込まない', async (t) => {
   const { directory, input } = await dictionaryFile(t);
 
-  assert.deepEqual(JSON.parse((await validate(input)).stdout), { valid: true });
+  assert.deepEqual(JSON.parse((await validate(input)).stdout), {
+    valid: true,
+    kanjiValid: true,
+  });
   assert.deepEqual(await fs.readdir(directory), ['dictionary.json']);
 });
 
@@ -66,6 +72,18 @@ test('validateは破損したmanifestを未提供として扱わず拒否する'
   await assert.rejects(validate(input), (error) => {
     assert.equal(error.code, 1);
     assert.match(JSON.parse(error.stderr).error, /JSON/);
+    return true;
+  });
+});
+
+test('validateはJSONのnullをmanifest未提供と混同しない', async (t) => {
+  const { directory, input } = await dictionaryFile(t);
+
+  await writeJSON(path.join(directory, 'manifest.json'), null);
+  await assert.rejects(validate(input), (error) => {
+    assert.equal(error.code, 1);
+    assert.match(error.stderr, /manifest hash mismatch/);
+
     return true;
   });
 });

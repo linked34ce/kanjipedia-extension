@@ -3,5 +3,9 @@ node_modules/
 artifacts/
 data/*
 !data/dictionary.schema.json
+!data/kanji.schema.json
+!data/kanji/
+data/kanji/*
+!data/kanji/published/
 !data/published/
 playwright-report/

@@ -1,12 +1,19 @@
 {
   "manifest_version": 3,
-  "name": "漢字ペディア 下つきリンク補完",
-  "version": "0.1.0",
-  "description": "同梱の対応表で確定できる下つき語を既存の言葉項目へリンクします。",
+  "name": "漢字ペディア リンク補完",
+  "version": "0.2.0",
+  "description": "同梱の対応表で下つき語と言葉の大見出しの漢字をリンクします。",
   "content_scripts": [
     {
       "matches": ["https://www.kanjipedia.jp/kanji/*"],
       "js": ["data.js", "content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle",
+      "all_frames": false
+    },
+    {
+      "matches": ["https://www.kanjipedia.jp/kotoba/*"],
+      "js": ["kanji-data.js", "kotoba.js"],
       "css": ["content.css"],
       "run_at": "document_idle",
       "all_frames": false
