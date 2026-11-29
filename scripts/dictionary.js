@@ -112,18 +112,15 @@ export async function loadDictionary(input, options) {
 }
 
 export async function loadKanjiAliases(input, dictionary) {
-  const directory = path.dirname(input),
-    manifest = await readJSON(path.join(directory, 'manifest.json'), {});
-  let body;
-  try {
-    body = await fs.readFile(path.join(directory, 'aliases.json'), 'utf8');
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
-  }
-  if (body === undefined && manifest?.aliasesSha256 === undefined)
-    return { body: null, dictionary: { schemaVersion: 1, entries: {} } };
-  if (body === undefined || manifest?.aliasesSha256 !== hash(body))
-    throw new Error('別表記対応表のハッシュが一致しません');
+  const body = await loadKanjiSupplement(
+    input,
+    'aliases',
+    '別表記対応表のハッシュが一致しません',
+  );
+
+  if (body === null)
+    return { body, dictionary: { schemaVersion: 1, entries: {} } };
+
   return {
     body,
     dictionary: validateKanjiAliases(JSON.parse(body), dictionary),
@@ -131,23 +128,37 @@ export async function loadKanjiAliases(input, dictionary) {
 }
 
 export async function loadKanjiContexts(input, dictionary) {
-  const directory = path.dirname(input);
-  const manifest = await readJSON(path.join(directory, 'manifest.json'), {});
-  let body;
+  const body = await loadKanjiSupplement(
+    input,
+    'contexts',
+    '字形衝突の文脈対応表のハッシュが一致しません',
+  );
 
-  try {
-    body = await fs.readFile(path.join(directory, 'contexts.json'), 'utf8');
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
-  }
-
-  if (body === undefined && manifest?.contextsSha256 === undefined)
-    return { body: null, dictionary: { schemaVersion: 1, entries: [] } };
-  if (body === undefined || manifest?.contextsSha256 !== hash(body))
-    throw new Error('字形衝突の文脈対応表のハッシュが一致しません');
+  if (body === null)
+    return { body, dictionary: { schemaVersion: 1, entries: [] } };
 
   return {
     body,
     dictionary: validateKanjiContexts(JSON.parse(body), dictionary),
   };
+}
+
+async function loadKanjiSupplement(input, name, hashMismatchMessage) {
+  const directory = path.dirname(input);
+  const manifest = await readJSON(path.join(directory, 'manifest.json'), {});
+  let body;
+
+  try {
+    body = await fs.readFile(path.join(directory, `${name}.json`), 'utf8');
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+
+  const expectedHash = manifest?.[`${name}Sha256`];
+
+  if (body === undefined && expectedHash === undefined) return null;
+  if (body === undefined || expectedHash !== hash(body))
+    throw new Error(hashMismatchMessage);
+
+  return body;
 }
