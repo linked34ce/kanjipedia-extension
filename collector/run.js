@@ -1,7 +1,7 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { atomicWrite, readJSON, writeJSON, hash } from './store.js';
+import { atomicWrite, writeJSON, hash } from './store.js';
 import { Stop, scheduleRetry } from './http.js';
 import { validateDictionary } from '../scripts/dictionary.js';
 import { validateKanjiContexts } from '../shared/kanji-contexts.js';
@@ -15,6 +15,9 @@ import {
   acceptedRecords,
   kanjiManifestDetails,
 } from './run-adapters.js';
+import { pageFiles, restorePage, savePage } from './run-page-files.js';
+
+export { jobStem } from './run-page-files.js';
 
 export function createRun(
   prefixes,
@@ -39,48 +42,6 @@ export function createRun(
     diagnostics: [],
     complete: false,
   };
-}
-
-export const jobStem = (prefix, page) =>
-  `${[...prefix].map((c) => c.codePointAt(0).toString(16)).join('_')}-${page}`;
-
-function pageFiles(directory, job) {
-  const stem = jobStem(job.prefix, job.page);
-
-  return {
-    bodyFile: `${stem}.html`,
-    html: path.join(directory, `${stem}.html`),
-    evidence: path.join(directory, `${stem}.response.json`),
-  };
-}
-
-async function restorePage(files, acceptedHash) {
-  const evidence = await readJSON(files.evidence, null);
-
-  if (!evidence) return null;
-  if (acceptedHash && evidence.bodyHash !== acceptedHash)
-    throw new Stop('受入済みページの保存応答のハッシュが一致しません');
-
-  let html;
-
-  try {
-    html = await fs.readFile(files.html, 'utf8');
-  } catch (error) {
-    if (error.code !== 'ENOENT' || typeof evidence.body !== 'string')
-      throw error;
-
-    html = evidence.body;
-
-    if (hash(html) !== evidence.bodyHash)
-      throw new Stop('Saved envelope hash mismatch');
-
-    await atomicWrite(files.html, html);
-  }
-
-  if (hash(html) !== evidence.bodyHash)
-    throw new Stop('Saved HTML hash mismatch');
-
-  return { html, evidence };
 }
 
 async function fetchPage(job, files, gate, save, adapter) {
@@ -124,9 +85,7 @@ async function fetchPage(job, files, gate, save, adapter) {
     const html = result.body;
     const evidence = { ...result, body: undefined, bodyHash: hash(html) };
 
-    // HTMLだけでは応答のメタデータを復元できないため、応答一式を先に原子的に保存する。
-    await writeJSON(files.evidence, { ...evidence, body: html });
-    await atomicWrite(files.html, html);
+    await savePage(files, evidence, html);
 
     return { html, evidence };
   }
@@ -371,6 +330,26 @@ export function acceptPage(run, job, parsed) {
   run.complete = report.complete;
 }
 
+function prepareReparse(run, selected, recovered, parserVersion) {
+  run.parserVersion = parserVersion;
+
+  // 保存済みの証跡全体を1つの世代として、現在のパーサーで再検証する。
+  for (const job of run.queue) {
+    if (
+      job.state === 'excluded' ||
+      !(selected ? selected.has(job) : job.bodyFile)
+    )
+      continue;
+
+    // 解析結果を外しても、中断前の受入範囲と根拠のハッシュはキューに残す。
+    if (run.kind === 'kanji' && (job.state === 'done' || recovered.has(job)))
+      job.reparseAcceptedHash ??= job.bodyHash;
+
+    job.state = 'inflight';
+    delete job.parsed;
+  }
+}
+
 export async function processRun(
   run,
   directory,
@@ -418,25 +397,7 @@ export async function processRun(
       )
     : null;
 
-  if (reparse) {
-    run.parserVersion = adapter.version;
-    // 保存済みの証跡全体を1つの世代として、現在のパーサーで再検証する。
-    for (const job of run.queue)
-      if (
-        job.state !== 'excluded' &&
-        (selected ? selected.has(job) : job.bodyFile)
-      ) {
-        // 解析結果を外しても、中断前の受入範囲と根拠のハッシュはキューに残す。
-        if (
-          run.kind === 'kanji' &&
-          (job.state === 'done' || recovered.has(job))
-        )
-          job.reparseAcceptedHash ??= job.bodyHash;
-
-        job.state = 'inflight';
-        delete job.parsed;
-      }
-  }
+  if (reparse) prepareReparse(run, selected, recovered, adapter.version);
 
   const conflicts = reportRun(run).conflicts;
 
@@ -463,7 +424,6 @@ export async function processRun(
       if (run.kind === 'kanji' && job.conditions !== adapter.conditions)
         throw new Stop('漢字キューの検索条件が一致しません');
 
-      // run.jsonの更新前に中断しても応答を復元できるよう、ファイル名をジョブごとに固定する。
       const files = pageFiles(directory, job);
       const restored = recovered.get(job);
       let page = restored?.saved ?? (await restorePage(files, acceptedHash));

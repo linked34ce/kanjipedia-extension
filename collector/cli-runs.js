@@ -2,11 +2,12 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { loadDictionary } from '../scripts/dictionary.js';
 import { Stop } from './http.js';
-import { createRun, addPage, jobStem } from './run.js';
+import { createRun, addPage } from './run.js';
+import { pageFiles, savePage } from './run-page-files.js';
 import { PREFIXES } from './prefixes.js';
 import { searchPage } from './extract.js';
 import { kanjiReadingPage } from './kanji-extract.js';
-import { atomicWrite, hash, readJSON, writeJSON } from './store.js';
+import { hash, readJSON, writeJSON } from './store.js';
 
 export async function initializeRun({
   local,
@@ -142,7 +143,6 @@ async function importSurveyPages(run, local, directory) {
 
     addPage(run, prefix, page);
 
-    const stem = jobStem(prefix, page);
     const html = await fs.readFile(
       path.join(surveyDirectory, evidence.bodyFile),
       'utf8',
@@ -160,14 +160,12 @@ async function importSurveyPages(run, local, directory) {
       continue;
     }
 
-    await writeJSON(path.join(directory, `${stem}.response.json`), {
-      ...evidence,
-      body: html,
-    });
-    await atomicWrite(path.join(directory, `${stem}.html`), html);
+    const files = pageFiles(directory, job);
+
+    await savePage(files, evidence, html);
     Object.assign(job, {
       state: 'inflight',
-      bodyFile: `${stem}.html`,
+      bodyFile: files.bodyFile,
       bodyHash: evidence.bodyHash,
     });
     if (kanji) await writeJSON(path.join(directory, 'run.json'), run);
