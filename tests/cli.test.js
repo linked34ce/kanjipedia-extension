@@ -6,7 +6,8 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { root } from '../scripts/dictionary.js';
-import { hash, writeJSON } from '../collector/store.js';
+import { initializeRun } from '../collector/cli-runs.js';
+import { hash, readJSON, writeJSON } from '../collector/store.js';
 
 const execute = promisify(execFile);
 const validate = (input) =>
@@ -86,4 +87,52 @@ test('validateはJSONのnullをmanifest未提供と混同しない', async (t) =
 
     return true;
   });
+});
+
+test('漢字収集の初期化は指定した読みの保存済み漢字検索だけを先に処理できる状態にする', async (t) => {
+  const local = await temporaryDirectory(t);
+  const survey = path.join(local, 'survey');
+  const runDirectory = (id) => path.join(local, 'kanji-runs', id);
+  const printed = [];
+  const html = '<p>保存済みの検索結果</p>';
+  const url = 'https://www.kanjipedia.jp/search?k=あ&ky=1&sk=leftHand&page=2';
+
+  await fs.mkdir(survey);
+  await fs.writeFile(path.join(survey, 'reading.html'), html);
+  await writeJSON(path.join(survey, 'reading.json'), {
+    url,
+    status: 200,
+    bodyFile: 'reading.html',
+    bodyHash: hash(html),
+  });
+  await writeJSON(path.join(survey, 'word.json'), {
+    url: url.replace('ky=1', 'wy=1'),
+    status: 200,
+  });
+
+  const run = await initializeRun({
+    local,
+    values: { prefixes: 'あ', 'from-survey': true },
+    kanjiCommand: true,
+    runDirectory,
+    print: (value) => printed.push(value),
+  });
+  const directory = runDirectory(run.runId);
+
+  assert.deepEqual(printed, [{ runId: run.runId, kind: 'kanji' }]);
+  assert.deepEqual(await readJSON(path.join(directory, 'run.json')), run);
+  assert.deepEqual(
+    run.queue.map(({ page, state }) => [page, state]),
+    [
+      [2, 'inflight'],
+      [1, 'pending'],
+    ],
+  );
+  const saved = await readJSON(path.join(directory, '3042-2.response.json'));
+  assert.equal(saved.body, html);
+  assert.equal(saved.url, url);
+  assert.equal(
+    await fs.readFile(path.join(directory, '3042-2.html'), 'utf8'),
+    html,
+  );
 });
