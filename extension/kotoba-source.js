@@ -42,99 +42,128 @@ export function linkKotobaDocument(document, dictionary, contexts) {
     return 0;
 
   const images = [...heading.children].filter((node) => node.tagName === 'IMG');
+  const reading = readings[0].children.length
+    ? ''
+    : readings[0].textContent.trim();
 
-  // 注記を除いた表示文字列に対し、文脈対応表の文字位置を照合する。
-  let visibleOffset = 0;
-  const visibleStarts = new Map();
-  const visibleHeading = [...heading.childNodes]
-    .map((node) => {
-      visibleStarts.set(node, visibleOffset);
-      const text =
-        node.nodeType === 8 || node.nodeName === 'SUP'
-          ? ''
-          : node.nodeName === 'IMG'
-            ? '\uFFFC'
-            : node.textContent;
-      visibleOffset += text.length;
-      return text;
-    })
-    .join('');
-  const first = [
-    ...new Intl.Segmenter('ja', { granularity: 'grapheme' }).segment(
-      visibleHeading,
-    ),
-  ].find((item) => !/^[\s〈〉]+$/u.test(item.segment));
+  return (
+    linkHeadingText(heading, dictionary, reading, contexts) +
+    linkHeadingImages(images, dictionary)
+  );
+}
+
+function headingOffsets(heading) {
+  let offset = 0;
+  let visibleHeading = '';
+  const nodes = [];
+
+  // Rangeの位置には注記も含まれるが、文脈表の位置では注記を除き画像を一枠として数える。
+  for (const node of heading.childNodes) {
+    if (node.nodeType === 8) continue;
+
+    const text = node.textContent;
+    const start = offset;
+
+    offset += text.length;
+    if (node.nodeType === 3)
+      nodes.push({
+        node,
+        start,
+        end: offset,
+        visibleStart: visibleHeading.length,
+      });
+
+    if (node.nodeName !== 'SUP')
+      visibleHeading += node.nodeName === 'IMG' ? '\uFFFC' : text;
+  }
+
+  return { nodes, visibleHeading };
+}
+
+function firstKanjiPath(document, first) {
   const sidebars = document.querySelectorAll(
     '#kotobaOyajiSection #kotobaOyaji',
   );
   const sidebar = sidebars[0];
   const firstAnchor = sidebar?.firstElementChild;
-  const firstPath =
-    sidebars.length === 1 &&
-    sidebar.children.length === 1 &&
-    firstAnchor.tagName === 'A' &&
-    !firstAnchor.children.length &&
-    sidebar.textContent.trim() === first?.segment &&
-    isKanjiGrapheme(first?.segment) &&
-    safeKanjiPath(firstAnchor.getAttribute('href')) ===
-      safeKanjiPath(firstAnchor.href)
-      ? safeKanjiPath(firstAnchor.href)
-      : undefined;
 
-  let offset = 0;
-  const nodes = [...heading.childNodes].map((node) => {
-    const start = offset;
+  if (
+    sidebars.length !== 1 ||
+    sidebar.children.length !== 1 ||
+    firstAnchor.tagName !== 'A' ||
+    firstAnchor.children.length ||
+    sidebar.textContent.trim() !== first?.segment ||
+    !isKanjiGrapheme(first?.segment)
+  )
+    return undefined;
 
-    offset += node.nodeType === 8 ? 0 : node.textContent.length;
+  const path = safeKanjiPath(firstAnchor.getAttribute('href'));
 
-    return { node, start, end: offset };
-  });
-  const segments = [
-    ...new Intl.Segmenter('ja', { granularity: 'grapheme' }).segment(
-      heading.textContent,
-    ),
-  ];
+  return path === safeKanjiPath(firstAnchor.href) ? path : undefined;
+}
+
+function createKanjiAnchor(document, path) {
+  const anchor = document.createElement('a');
+
+  anchor.href = new URL(path, ORIGIN).href;
+  anchor.dataset.kanjipediaKanji = '1';
+
+  return anchor;
+}
+
+function linkHeadingText(heading, dictionary, reading, contexts) {
+  const document = heading.ownerDocument;
+  const { nodes, visibleHeading } = headingOffsets(heading);
+  const segmenter = new Intl.Segmenter('ja', { granularity: 'grapheme' });
+  const first = [...segmenter.segment(visibleHeading)].find(
+    (item) => !/^[\s〈〉]+$/u.test(item.segment),
+  );
+  const firstPath = firstKanjiPath(document, first);
+  const segments = [...segmenter.segment(heading.textContent)];
   let count = 0;
 
   // 全体の書記素境界を使うことで、別ノードのIVSから基底字を切り離さない。
   for (const { segment, index } of segments.reverse()) {
     const containing = nodes.find(
-      ({ node, start, end }) =>
-        node.nodeType === 3 && start <= index && index + segment.length <= end,
+      ({ start, end }) => start <= index && index + segment.length <= end,
     );
-    const visibleIndex = containing
-      ? visibleStarts.get(containing.node) + index - containing.start
-      : -1;
+
+    if (!containing) continue;
+
+    const { node, start, visibleStart } = containing;
+    const textOffset = index - start;
+    const visibleIndex = visibleStart + textOffset;
     const path =
       chooseKanjiCandidate(dictionary, segment) ??
       chooseContextualKanji(dictionary, segment, {
         heading: visibleHeading,
-        reading: readings[0].children.length
-          ? ''
-          : readings[0].textContent.trim(),
+        reading,
         index: visibleIndex,
         contexts,
         firstPath: visibleIndex === first?.index ? firstPath : undefined,
       });
 
-    if (!containing || !path) continue;
+    if (!path) continue;
 
     const range = document.createRange();
-    const anchor = document.createElement('a');
 
-    range.setStart(containing.node, index - containing.start);
-    range.setEnd(containing.node, index - containing.start + segment.length);
-    anchor.href = new URL(path, ORIGIN).href;
-    anchor.dataset.kanjipediaKanji = '1';
-    range.surroundContents(anchor);
+    range.setStart(node, textOffset);
+    range.setEnd(node, textOffset + segment.length);
+    range.surroundContents(createKanjiAnchor(document, path));
     count++;
   }
+
+  return count;
+}
+
+function linkHeadingImages(images, dictionary) {
+  const identity = (source) =>
+    glyphImageKey(source) ?? variantGlyphImagePath(source);
+  let count = 0;
 
   for (const image of images) {
     if (image.hasAttribute('srcset') || image.hasAttribute('sizes')) continue;
 
-    const identity = (source) =>
-      glyphImageKey(source) ?? variantGlyphImagePath(source);
     const key = identity(image.getAttribute('src'));
 
     // base要素で別オリジンへ解決される場合も、画像の名前だけでは採用しない。
@@ -144,10 +173,8 @@ export function linkKotobaDocument(document, dictionary, contexts) {
 
     if (!path) continue;
 
-    const anchor = document.createElement('a');
+    const anchor = createKanjiAnchor(image.ownerDocument, path);
 
-    anchor.href = new URL(path, ORIGIN).href;
-    anchor.dataset.kanjipediaKanji = '1';
     anchor.dataset.kanjipediaImage = '1';
     if (!image.alt.trim()) anchor.setAttribute('aria-label', '漢字項目を開く');
 
