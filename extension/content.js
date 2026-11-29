@@ -33,17 +33,16 @@
     if (!Object.hasOwn(dictionary.entries, key)) return null;
     const candidates = dictionary.entries[key];
     if (!Array.isArray(candidates)) return null;
-    const paths = new Set(
-      candidates.filter(
-        (item) => safePath(item.path) && (!readings.length || readings.map(readingKey).includes(item.reading))
-      ).map((item) => item.path)
-    );
-    if (readings.some(
-      (reading) => !candidates.some(
-        (item) => item.reading === readingKey(reading) && safePath(item.path)
-      )
-    ))
-      return null;
+    const requested = readings.map(readingKey);
+    const matched = /* @__PURE__ */ new Set();
+    const paths = /* @__PURE__ */ new Set();
+    candidates.forEach((item) => {
+      if (!safePath(item.path) || requested.length && !requested.includes(item.reading))
+        return;
+      matched.add(item.reading);
+      paths.add(item.path);
+    });
+    if (requested.some((reading) => !matched.has(reading))) return null;
     return paths.size === 1 ? [...paths][0] : null;
   }
 

@@ -86,26 +86,32 @@
   }
 
   // extension/kotoba-source.js
-  function linkKotobaDocument(document2, dictionary, contexts) {
+  function findKotobaHeading(document2) {
     if (document2.location.origin !== ORIGIN || !/^\/kotoba\/[0-9]{10,11}$/.test(document2.location.pathname) || document2.location.search || document2.location.hash || typeof Intl.Segmenter !== "function")
-      return 0;
+      return null;
     const areas = document2.querySelectorAll("#kotobaArea");
     const headings = document2.querySelectorAll(
       "#kotobaArea > p:not(.kotobaYomi)"
     );
     const readings = document2.querySelectorAll("#kotobaArea > p.kotobaYomi");
     if (areas.length !== 1 || headings.length !== 1 || readings.length !== 1)
-      return 0;
+      return null;
     const heading = headings[0];
     if ([...heading.children].some(
       (node) => !["A", "SUP", "IMG"].includes(node.tagName) || node.tagName === "SUP" && (node.children.length || !/^[▲△]+$/u.test(node.textContent))
     ))
-      return 0;
+      return null;
     const images = [...heading.children].filter((node) => node.tagName === "IMG");
     const reading = readings[0].children.length ? "" : readings[0].textContent.trim();
+    return { heading, images, reading };
+  }
+  function linkKotobaDocument(document2, dictionary, contexts) {
+    const target = findKotobaHeading(document2);
+    if (!target) return 0;
+    const { heading, images, reading } = target;
     return linkHeadingText(heading, dictionary, reading, contexts) + linkHeadingImages(images, dictionary);
   }
-  function headingOffsets(heading) {
+  function mapHeadingText(heading) {
     let offset = 0;
     let visibleHeading = "";
     const nodes = [];
@@ -145,7 +151,7 @@
   }
   function linkHeadingText(heading, dictionary, reading, contexts) {
     const document2 = heading.ownerDocument;
-    const { nodes, visibleHeading } = headingOffsets(heading);
+    const { nodes, visibleHeading } = mapHeadingText(heading);
     const segmenter = new Intl.Segmenter("ja", { granularity: "grapheme" });
     const first = [...segmenter.segment(visibleHeading)].find(
       (item) => !/^[\s〈〉]+$/u.test(item.segment)

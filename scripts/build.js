@@ -17,16 +17,22 @@ export async function buildExtension({
   const { contexts } = kanji;
 
   // 両辞書とバンドルを検証・生成してから既存の配布物へ書き込む。
+  const entries = [
+    { source: 'source.js', filename: 'content.js' },
+    { source: 'kotoba-source.js', filename: 'kotoba.js' },
+  ];
   const bundles = await Promise.all(
-    ['source.js', 'kotoba-source.js'].map((file) =>
-      build({
-        entryPoints: [path.join(root, 'extension', file)],
+    entries.map(async ({ source, filename }) => {
+      const { outputFiles } = await build({
+        entryPoints: [path.join(root, 'extension', source)],
         bundle: true,
         format: 'iife',
         target: 'chrome120',
         write: false,
-      }),
-    ),
+      });
+
+      return { filename, text: outputFiles[0].text };
+    }),
   );
 
   await fs.mkdir(output, { recursive: true });
@@ -56,14 +62,8 @@ export async function buildExtension({
         ? `globalThis.__KANJIPEDIA_KANJI_CONTEXTS__ = JSON.parse(${serialize(contexts.dictionary)});\n`
         : ''),
   );
-  await atomicWrite(
-    path.join(output, 'content.js'),
-    bundles[0].outputFiles[0].text,
-  );
-  await atomicWrite(
-    path.join(output, 'kotoba.js'),
-    bundles[1].outputFiles[0].text,
-  );
+  for (const { filename, text } of bundles)
+    await atomicWrite(path.join(output, filename), text);
 
   return {
     bytes: Buffer.byteLength(body),
