@@ -9,7 +9,7 @@ import {
 } from '../shared/kanji.js';
 import { chooseContextualKanji } from '../shared/kanji-contexts.js';
 
-export function linkKotobaDocument(document, dictionary, contexts) {
+function findKotobaHeading(document) {
   if (
     document.location.origin !== ORIGIN ||
     !/^\/kotoba\/[0-9]{10,11}$/.test(document.location.pathname) ||
@@ -17,7 +17,7 @@ export function linkKotobaDocument(document, dictionary, contexts) {
     document.location.hash ||
     typeof Intl.Segmenter !== 'function'
   )
-    return 0;
+    return null;
 
   const areas = document.querySelectorAll('#kotobaArea');
   const headings = document.querySelectorAll(
@@ -26,7 +26,7 @@ export function linkKotobaDocument(document, dictionary, contexts) {
   const readings = document.querySelectorAll('#kotobaArea > p.kotobaYomi');
 
   if (areas.length !== 1 || headings.length !== 1 || readings.length !== 1)
-    return 0;
+    return null;
 
   const heading = headings[0];
 
@@ -39,12 +39,22 @@ export function linkKotobaDocument(document, dictionary, contexts) {
           (node.children.length || !/^[▲△]+$/u.test(node.textContent))),
     )
   )
-    return 0;
+    return null;
 
   const images = [...heading.children].filter((node) => node.tagName === 'IMG');
   const reading = readings[0].children.length
     ? ''
     : readings[0].textContent.trim();
+
+  return { heading, images, reading };
+}
+
+export function linkKotobaDocument(document, dictionary, contexts) {
+  const target = findKotobaHeading(document);
+
+  if (!target) return 0;
+
+  const { heading, images, reading } = target;
 
   return (
     linkHeadingText(heading, dictionary, reading, contexts) +
@@ -52,7 +62,7 @@ export function linkKotobaDocument(document, dictionary, contexts) {
   );
 }
 
-function headingOffsets(heading) {
+function mapHeadingText(heading) {
   let offset = 0;
   let visibleHeading = '';
   const nodes = [];
@@ -113,7 +123,7 @@ function createKanjiAnchor(document, path) {
 
 function linkHeadingText(heading, dictionary, reading, contexts) {
   const document = heading.ownerDocument;
-  const { nodes, visibleHeading } = headingOffsets(heading);
+  const { nodes, visibleHeading } = mapHeadingText(heading);
   const segmenter = new Intl.Segmenter('ja', { granularity: 'grapheme' });
   const first = [...segmenter.segment(visibleHeading)].find(
     (item) => !/^[\s〈〉]+$/u.test(item.segment),

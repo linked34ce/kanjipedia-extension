@@ -59,26 +59,23 @@ export function chooseCandidate(dictionary, heading, readings = []) {
 
   if (!Array.isArray(candidates)) return null;
 
-  const paths = new Set(
-    candidates
-      .filter(
-        (item) =>
-          safePath(item.path) &&
-          (!readings.length || readings.map(readingKey).includes(item.reading)),
-      )
-      .map((item) => item.path),
-  );
+  const requested = readings.map(readingKey);
+  const matched = new Set();
+  const paths = new Set();
+
+  candidates.forEach((item) => {
+    if (
+      !safePath(item.path) ||
+      (requested.length && !requested.includes(item.reading))
+    )
+      return;
+
+    matched.add(item.reading);
+    paths.add(item.path);
+  });
 
   // 複数の読みが指定された場合は、すべてが個別に同じURLへ解決できることを必須とする。
-  if (
-    readings.some(
-      (reading) =>
-        !candidates.some(
-          (item) => item.reading === readingKey(reading) && safePath(item.path),
-        ),
-    )
-  )
-    return null;
+  if (requested.some((reading) => !matched.has(reading))) return null;
 
   return paths.size === 1 ? [...paths][0] : null;
 }
