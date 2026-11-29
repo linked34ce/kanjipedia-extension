@@ -54,10 +54,12 @@ function pageFiles(directory, job) {
   };
 }
 
-async function restorePage(files) {
+async function restorePage(files, acceptedHash) {
   const evidence = await readJSON(files.evidence, null);
 
   if (!evidence) return null;
+  if (acceptedHash && evidence.bodyHash !== acceptedHash)
+    throw new Stop('受入済みページの保存応答のハッシュが一致しません');
 
   let html;
 
@@ -214,7 +216,10 @@ function reviewedTail(run, job, prior) {
 }
 
 async function restoreTailPage(run, directory, job) {
-  const saved = await restorePage(pageFiles(directory, job));
+  const saved = await restorePage(
+    pageFiles(directory, job),
+    job.reparseAcceptedHash,
+  );
 
   if (
     !saved ||
@@ -461,10 +466,10 @@ export async function processRun(
       // run.jsonの更新前に中断しても応答を復元できるよう、ファイル名をジョブごとに固定する。
       const files = pageFiles(directory, job);
       const restored = recovered.get(job);
-      let page = restored?.saved ?? (await restorePage(files));
+      let page = restored?.saved ?? (await restorePage(files, acceptedHash));
 
       if (!page) {
-        if (acceptedOnly)
+        if (acceptedOnly || acceptedHash)
           throw new Stop('受入済みページの保存応答がありません');
 
         if (reparse) {
@@ -481,9 +486,6 @@ export async function processRun(
       }
 
       const { evidence } = page;
-
-      if (reparse && acceptedHash && evidence.bodyHash !== acceptedHash)
-        throw new Stop('受入済みページの保存応答のハッシュが一致しません');
 
       Object.assign(job, {
         bodyFile: files.bodyFile,

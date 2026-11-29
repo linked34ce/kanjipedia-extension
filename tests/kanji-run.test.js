@@ -227,24 +227,34 @@ test('再解析の復旧で先行ページの保存応答がキューのハッ�
   await writeJSON(evidencePath, evidence);
   await fs.writeFile(path.join(directory, '3042-2.html'), evidence.body);
 
-  await assert.rejects(processRun(saved, directory, null), /除外証跡/);
+  await assert.rejects(
+    processRun(saved, directory, null),
+    /受入済みページの保存応答のハッシュ/,
+  );
   assert.deepEqual(await readJSON(path.join(directory, 'run.json')), saved);
 });
 
-async function interruptAcceptedOnlyReparse(t) {
+async function interruptAcceptedOnlyReparse(t, { includeFailed = true } = {}) {
   const directory = await temporaryDirectory(t);
   const run = runFor();
-  const { gate } = fakeGate([
-    kanjiSearchFixture({ total: 3, last: 3 }),
+  const last = includeFailed ? 3 : 2;
+  const bodies = [
+    kanjiSearchFixture({ total: last, last }),
     kanjiSearchFixture({
-      total: 3,
-      last: 3,
+      total: last,
+      last,
       page: 2,
       rows: kanjiRow('阿', '0000002900'),
     }),
-    kanjiSearchFixture({ total: 3, last: 3, page: 3 }),
-  ]);
-  await assert.rejects(processRun(run, directory, gate), /項目URLが反復/);
+  ];
+  if (includeFailed)
+    bodies.push(kanjiSearchFixture({ total: last, last, page: 3 }));
+  const { gate } = fakeGate(bodies);
+
+  if (includeFailed)
+    await assert.rejects(processRun(run, directory, gate), /項目URLが反復/);
+  else assert.equal((await processRun(run, directory, gate)).complete, true);
+
   const options = { reparse: true, acceptedOnly: true };
   let interrupted = false;
 
@@ -262,7 +272,7 @@ async function interruptAcceptedOnlyReparse(t) {
   const saved = await readJSON(path.join(directory, 'run.json'));
   assert.deepEqual(
     saved.queue.map(({ state }) => state),
-    ['done', 'inflight', 'failed'],
+    includeFailed ? ['done', 'inflight', 'failed'] : ['done', 'inflight'],
   );
 
   return { directory, saved, options };
@@ -286,27 +296,69 @@ test('受入済みページだけの再解析を再実行すると中断前の�
   assert.deepEqual(dictionary.entries['阿'], [{ path: '/kanji/0000002900' }]);
 });
 
-test('受入済みページだけの再解析は保存応答の差し替えを拒否し、元の応答に戻せば復旧できる', async (t) => {
-  const { directory, saved, options } = await interruptAcceptedOnlyReparse(t);
-  const evidencePath = path.join(directory, '3042-2.response.json');
-  const htmlPath = path.join(directory, '3042-2.html');
-  const original = await readJSON(evidencePath);
-  const body = original.body + '<!-- 改変 -->';
+for (const [command, reparse] of [
+  ['resume-kanji', false],
+  ['reparse-kanji --accepted-only', true],
+]) {
+  test(`${command} は別の漢字を含む保存応答を拒否し、元の応答に戻せば復旧できる`, async (t) => {
+    const { directory, saved, options } = await interruptAcceptedOnlyReparse(
+      t,
+      {
+        includeFailed: false,
+      },
+    );
+    const evidencePath = path.join(directory, '3042-2.response.json');
+    const htmlPath = path.join(directory, '3042-2.html');
+    const original = await readJSON(evidencePath);
+    const body = kanjiSearchFixture({
+      total: 2,
+      last: 2,
+      page: 2,
+      rows: kanjiRow('亞', '0000000100'),
+    });
+    const { gate, requests } = fakeGate([]);
+    const retryOptions = reparse ? options : {};
 
-  await writeJSON(evidencePath, { ...original, body, bodyHash: hash(body) });
-  await fs.writeFile(htmlPath, body);
+    await writeJSON(evidencePath, { ...original, body, bodyHash: hash(body) });
+    await fs.writeFile(htmlPath, body);
+
+    await assert.rejects(
+      processRun(saved, directory, gate, retryOptions),
+      /受入済みページの保存応答のハッシュ/,
+    );
+
+    await writeJSON(evidencePath, original);
+    await fs.writeFile(htmlPath, original.body);
+    const retry = await readJSON(path.join(directory, 'run.json'));
+    assert.equal(
+      (await processRun(retry, directory, gate, retryOptions)).complete,
+      true,
+    );
+    assert.deepEqual(requests, []);
+
+    const result = await exportRun(retry, path.join(directory, 'out'));
+    const dictionary = await readJSON(
+      path.join(result.directory, 'dictionary.json'),
+    );
+    assert.deepEqual(dictionary.entries['阿'], [{ path: '/kanji/0000002900' }]);
+    assert.equal(dictionary.entries['亞'], undefined);
+  });
+}
+
+test('resume-kanji は中断前に受入済みだったページの保存応答がなければ再取得せず停止する', async (t) => {
+  const { directory, saved } = await interruptAcceptedOnlyReparse(t, {
+    includeFailed: false,
+  });
+  const evidencePath = path.join(directory, '3042-2.response.json');
+  const { gate, requests } = fakeGate([]);
+
+  await fs.rename(evidencePath, path.join(directory, '3042-2.response.backup'));
 
   await assert.rejects(
-    processRun(saved, directory, null, options),
-    /受入済みページの保存応答のハッシュ/,
+    processRun(saved, directory, gate),
+    /受入済みページの保存応答がありません/,
   );
-
-  await writeJSON(evidencePath, original);
-  await fs.writeFile(htmlPath, original.body);
-  const retry = await readJSON(path.join(directory, 'run.json'));
-  const report = await processRun(retry, directory, null, options);
-
-  assert.deepEqual(report.prefixes[0].missingPages, [3]);
+  assert.deepEqual(requests, []);
 });
 
 test('漢字の複数ページと0件を専用runで完了し、基準辞書を保って安定出力する', async (t) => {
