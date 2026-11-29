@@ -366,6 +366,18 @@ try {
           assert.equal(focus.readingColorPixels, 0);
           assertPixel(focus.images[0].background, [190, 218, 243]);
           assertPixel(focus.images[0].edge, [78, 124, 166]);
+
+          await page.emulateMedia({ forcedColors: 'active' });
+          assert.deepEqual(
+            await link.evaluate((node) => ({
+              outline: getComputedStyle(node).outlineStyle,
+              underline: getComputedStyle(node, '::before').borderBottomStyle,
+            })),
+            { outline: 'solid', underline: 'solid' },
+            '強制カラー時も画像リンクに下線とフォーカス枠を表示する',
+          );
+          await page.emulateMedia({ forcedColors: 'none' });
+
           await Promise.all([
             page.waitForURL(`${origin}${item.target}`),
             page.keyboard.press('Enter'),

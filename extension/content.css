@@ -82,3 +82,21 @@ p[data-kanjipedia-shitatsuki='1'] > a[href]:focus-visible {
   /* サイト共通の画像ホバーによる減光を、このリンク内だけ抑える。 */
   opacity: 1;
 }
+
+@media (forced-colors: active) {
+  #kotobaArea > p > a[data-kanjipedia-kanji='1'] {
+    text-decoration-line: underline;
+    text-decoration-color: LinkText;
+  }
+
+  #kotobaArea > p > a[data-kanjipedia-kanji='1']:focus-visible {
+    outline: 2px solid CanvasText;
+  }
+
+  /* 画像には文字の下線が描かれないため、画像の手前に下線を描く。 */
+  #kotobaArea > p > a[data-kanjipedia-image='1']::before {
+    z-index: 1;
+    box-sizing: border-box;
+    border-bottom: max(1px, 1em / 12) solid LinkText;
+  }
+}

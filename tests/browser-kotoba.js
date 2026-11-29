@@ -478,6 +478,30 @@ try {
           '螺',
         );
 
+        await page.emulateMedia({ forcedColors: 'active' });
+        await page.keyboard.press('Tab');
+        assert.deepEqual(
+          await page.evaluate(() => {
+            const link = document.activeElement;
+            const style = getComputedStyle(link);
+
+            return {
+              text: link.textContent,
+              underline: style.textDecorationLine,
+              outline: style.outlineStyle,
+              outlineWidth: style.outlineWidth,
+            };
+          }),
+          {
+            text: '旋',
+            underline: 'underline',
+            outline: 'solid',
+            outlineWidth: '2px',
+          },
+          '強制カラー時もTabで移動した漢字リンクに下線とフォーカス枠を表示する',
+        );
+        await page.emulateMedia({ forcedColors: 'none' });
+
         // 各文字でクリックとEnterの両方を確認し、遷移後に既存機能の読込みも確かめる。
         for (const [index, entry] of expected.entries()) {
           for (const action of ['click', 'Enter']) {
