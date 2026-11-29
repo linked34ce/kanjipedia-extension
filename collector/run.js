@@ -164,19 +164,20 @@ export function addPage(run, prefix, page) {
     });
 }
 
-function reviewedTail(run, job) {
+function tailPredecessors(run, job) {
+  return run.queue.filter((j) => j.prefix === job.prefix && j.page < job.page);
+}
+
+function reviewedTail(run, job, prior) {
   if (run.kind !== 'kanji' || job.state !== 'excluded') return false;
+  prior ??= tailPredecessors(run, job);
 
   const review = job.exclusion;
-  const prior = run.queue.filter(
-    (j) => j.prefix === job.prefix && j.page < job.page,
-  );
   const first = prior.find((j) => j.page === 1);
   const previous = prior.find((j) => j.page === job.page - 1);
+  const conditions = runAdapter(run).conditions;
 
   return (
-    run.kind === 'kanji' &&
-    job.state === 'excluded' &&
     review?.kind === 'nonexistent-tail' &&
     review.confirmedBy === 'user' &&
     review.duplicateOf === 1 &&
@@ -198,39 +199,57 @@ function reviewedTail(run, job) {
       (j) =>
         j.state === 'done' &&
         j.status === 200 &&
-        j.conditions === runAdapter(run).conditions &&
-        j.parsed.lastPage === job.page &&
+        j.conditions === conditions &&
+        j.parsed?.lastPage === job.page &&
         j.parsed.total === first.parsed.total,
     ) &&
-    previous.parsed.rowCount > 0 &&
+    previous?.parsed?.rowCount > 0 &&
     previous.parsed.rowCount < 100
   );
 }
 
-async function verifyTailEvidence(run, directory, job) {
-  if (!reviewedTail(run, job)) throw new Stop('末尾ページの除外記録が不正です');
+async function restoreTailPage(run, directory, job) {
+  const saved = await restorePage(pageFiles(directory, job));
 
-  const first = run.queue.find((j) => j.prefix === job.prefix && j.page === 1);
-  const original = await restorePage(pageFiles(directory, first));
-  const repeated = await restorePage(pageFiles(directory, job));
-  const adapter = runAdapter(run);
+  if (
+    !saved ||
+    saved.evidence.status !== 200 ||
+    saved.evidence.bodyHash !== job.bodyHash ||
+    runAdapter(run).page(saved.evidence.url, job.prefix) !== job.page
+  )
+    throw new Stop('末尾ページの除外証跡が一致しません');
 
-  for (const [saved, expected] of [
-    [original, first],
-    [repeated, job],
-  ])
-    if (
-      !saved ||
-      saved.evidence.status !== 200 ||
-      saved.evidence.bodyHash !== expected.bodyHash ||
-      adapter.page(saved.evidence.url, job.prefix) !== expected.page
-    )
-      throw new Stop('末尾ページの除外証跡が一致しません');
+  return saved;
+}
+
+async function verifyTailEvidence(run, directory, job, recovered) {
+  const prior = tailPredecessors(run, job);
+  const checked = [];
+
+  // 再解析で消えた解析結果は、保存応答で復元してから除外の成立条件を照合する。
+  for (const previous of prior) {
+    if (recovered && previous.state === 'inflight' && previous.bodyFile) {
+      const saved = await restoreTailPage(run, directory, previous);
+      const parsed = parsePage(run, previous, saved);
+
+      recovered.set(previous, { saved, parsed });
+      checked.push({ ...previous, state: 'done', parsed });
+    } else checked.push(previous);
+  }
+
+  if (!reviewedTail(run, job, checked))
+    throw new Stop('末尾ページの除外記録が不正です');
+
+  const first = prior.find((j) => j.page === 1);
+  const original =
+    recovered?.get(first)?.saved ??
+    (await restoreTailPage(run, directory, first));
+  const repeated = await restoreTailPage(run, directory, job);
 
   if (original.html !== repeated.html)
     throw new Stop('末尾ページが先頭ページの反復ではありません');
 
-  parsePage(run, first, original);
+  if (!recovered?.has(first)) parsePage(run, first, original);
 }
 
 // 利用者が確認した、先頭へ戻る実在しない末尾だけを受入対象から外す。
@@ -357,9 +376,6 @@ export async function processRun(
   const save = () => writeJSON(path.join(directory, 'run.json'), run);
   const adapter = runAdapter(run);
 
-  for (const job of run.queue.filter((j) => j.state === 'excluded'))
-    await verifyTailEvidence(run, directory, job);
-
   if (acceptedOnly && (!reparse || run.kind !== 'kanji'))
     throw new Error('受入済みページの再解析は漢字run専用です');
 
@@ -375,8 +391,16 @@ export async function processRun(
   )
     throw new Error('再開する漢字の読み範囲が不正です');
 
+  const excluded = run.queue.filter((job) => job.state === 'excluded');
+  const recovered = new Map();
+
+  for (const job of excluded)
+    await verifyTailEvidence(run, directory, job, recovered);
+
   const selected = acceptedOnly
-    ? new Set(run.queue.filter((job) => job.state === 'done'))
+    ? new Set(
+        run.queue.filter((job) => job.state === 'done' || recovered.has(job)),
+      )
     : null;
 
   if (reparse) {
@@ -417,7 +441,8 @@ export async function processRun(
 
       // run.jsonの更新前に中断しても応答を復元できるよう、ファイル名をジョブごとに固定する。
       const files = pageFiles(directory, job);
-      let page = await restorePage(files);
+      const restored = recovered.get(job);
+      let page = restored?.saved ?? (await restorePage(files));
 
       if (!page) {
         if (acceptedOnly)
@@ -446,7 +471,7 @@ export async function processRun(
         url: evidence.url,
       });
 
-      const parsed = parsePage(run, job, page);
+      const parsed = restored?.parsed ?? parsePage(run, job, page);
 
       acceptPage(run, job, parsed);
       delete job.error;
@@ -469,6 +494,10 @@ export async function processRun(
       throw error;
     }
   }
+
+  for (const job of excluded)
+    if ((!prefixes || prefixes.includes(job.prefix)) && !reviewedTail(run, job))
+      throw new Stop('末尾ページの除外記録が不正です');
 
   run.complete = reportRun(run).complete;
   await save();

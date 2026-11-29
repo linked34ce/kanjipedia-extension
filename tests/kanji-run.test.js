@@ -175,6 +175,62 @@ test('除外後も保存した反復応答のハッシュを再検証し、改�
   );
 });
 
+async function interruptTailReparse(t) {
+  const { directory, run } = await repeatedTail(t);
+  const report = await excludeKanjiTail(run, directory, {
+    prefix: 'あ',
+    page: 3,
+    reason: '確認済み',
+  });
+  let interrupted = false;
+
+  await assert.rejects(
+    processRun(run, directory, null, {
+      reparse: true,
+      cancelled: () => interrupted,
+      progress: () => {
+        interrupted = true;
+      },
+    }),
+    /Interrupted/,
+  );
+
+  const saved = await readJSON(path.join(directory, 'run.json'));
+
+  assert.deepEqual(
+    saved.queue.map(({ state }) => state),
+    ['done', 'inflight', 'excluded'],
+  );
+
+  return { directory, saved, report };
+}
+
+for (const [command, options] of [
+  ['resume-kanji', {}],
+  ['reparse-kanji', { reparse: true }],
+  ['reparse-kanji --accepted-only', { reparse: true, acceptedOnly: true }],
+]) {
+  test(`末尾除外の先行ページの再解析を中断しても ${command} で復旧できる`, async (t) => {
+    const { directory, saved, report } = await interruptTailReparse(t);
+
+    assert.deepEqual(await processRun(saved, directory, null, options), report);
+  });
+}
+
+test('再解析の復旧で先行ページの保存応答がキューのハッシュと異なれば停止する', async (t) => {
+  const { directory, saved } = await interruptTailReparse(t);
+  const evidencePath = path.join(directory, '3042-2.response.json');
+  const evidence = await readJSON(evidencePath);
+
+  evidence.body += '<!-- 改変 -->';
+  evidence.bodyHash = hash(evidence.body);
+  await writeJSON(evidencePath, evidence);
+  await fs.writeFile(path.join(directory, '3042-2.html'), evidence.body);
+
+  await assert.rejects(processRun(saved, directory, null), /除外証跡/);
+  assert.deepEqual(await readJSON(path.join(directory, 'run.json')), saved);
+});
+
 test('漢字の複数ページと0件を専用runで完了し、基準辞書を保って安定出力する', async (t) => {
   const directory = await temporaryDirectory(t);
   const run = runFor(['あ', 'ゔ']);
