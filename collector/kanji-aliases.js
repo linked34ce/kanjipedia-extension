@@ -12,6 +12,7 @@ import {
 import { auditSummary } from './kanji-audit.js';
 import { enrichCoverageAudit } from './kanji-coverage.js';
 import { extractArticleAliases } from './kanji-article-aliases.js';
+import { acceptedRecords } from './run-adapters.js';
 
 export function aliasesFromRelations(dictionary, relations, previous) {
   if (previous) validateKanjiAliases(previous, dictionary);
@@ -62,12 +63,7 @@ export function aliasesFromRelations(dictionary, relations, previous) {
 export async function enrichKanjiAliases(run, local) {
   // 対応付けの採用前に、全索引・転送先・記事の保存証跡を共通の照合で再検証する。
   await enrichCoverageAudit(run, local);
-  const dictionary = stableKanjiDictionary([
-    ...(run.baseRecords ?? []),
-    ...run.queue
-      .filter((j) => j.state === 'done')
-      .flatMap((j) => j.parsed.records),
-  ]);
+  const dictionary = stableKanjiDictionary(acceptedRecords(run));
   const index = await readJSON(
     path.join(local, 'kanji-audits/stroke-coverage-20261128/run.json'),
   );

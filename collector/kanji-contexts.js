@@ -1,10 +1,10 @@
 import { JSDOM } from 'jsdom';
 import { segments, parseSegment } from '../extension/source.js';
 import { readingKey } from '../shared/core.js';
-import { safeKanjiPath } from '../shared/kanji.js';
-import { stableKanjiDictionary } from '../shared/kanji.js';
+import { safeKanjiPath, stableKanjiDictionary } from '../shared/kanji.js';
 import { validateKanjiContexts } from '../shared/kanji-contexts.js';
 import { readJSON, hash } from './store.js';
+import { acceptedRecords } from './run-adapters.js';
 import { promises as fs } from 'node:fs';
 import nodePath from 'node:path';
 
@@ -108,12 +108,7 @@ export function reviewedWordContexts(html, character, path) {
 
 export async function enrichCollisionContexts(run, local) {
   if (run.kind !== 'kanji') throw new Error('字形衝突の補完は漢字run専用です');
-  const dictionary = stableKanjiDictionary([
-    ...(run.baseRecords ?? []),
-    ...run.queue
-      .filter((job) => job.state === 'done')
-      .flatMap((job) => job.parsed.records),
-  ]);
+  const dictionary = stableKanjiDictionary(acceptedRecords(run));
   const sources = [];
   const records = [];
   const saved = async (path) => {

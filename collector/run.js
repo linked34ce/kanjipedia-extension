@@ -12,6 +12,7 @@ import {
 import {
   runAdapter,
   baseRecords,
+  acceptedRecords,
   kanjiManifestDetails,
 } from './run-adapters.js';
 
@@ -166,6 +167,10 @@ export function addPage(run, prefix, page) {
 
 function tailPredecessors(run, job) {
   return run.queue.filter((j) => j.prefix === job.prefix && j.page < job.page);
+}
+
+function listedPaths({ records, diagnostics }) {
+  return [...records, ...diagnostics].map((record) => record.path);
 }
 
 function reviewedTail(run, job, prior) {
@@ -331,15 +336,11 @@ export function acceptPage(run, job, parsed) {
     if (report.conflicts.length)
       throw new Stop(`Conflicting item data: ${report.conflicts.join(', ')}`);
 
-    const paths = new Set(
-      [...parsed.records, ...parsed.diagnostics].map((record) => record.path),
-    );
+    const paths = new Set(listedPaths(parsed));
 
     if (
       others.some((other) =>
-        [...other.parsed.records, ...other.parsed.diagnostics].some((record) =>
-          paths.has(record.path),
-        ),
+        listedPaths(other.parsed).some((path) => paths.has(path)),
       )
     )
       throw new Stop('漢字検索の別ページで項目URLが反復しています');
@@ -505,101 +506,90 @@ export async function processRun(
   return reportRun(run);
 }
 
-export function reportRun(run) {
-  const prefixes = run.prefixPlan.map((plan) => {
-    const jobs = run.queue.filter((j) => j.prefix === plan.prefix);
-    const done = jobs.filter((j) => j.state === 'done');
-    const excluded = jobs.filter((job) => reviewedTail(run, job));
-    const total = done[0]?.parsed.total ?? null;
-    const pages = done[0]?.parsed.lastPage ?? null;
-    const rows = done.reduce((n, j) => n + j.parsed.rowCount, 0);
-    const paths = done.flatMap((j) =>
-      [...j.parsed.records, ...j.parsed.diagnostics].map((r) => r.path),
+function reportPrefix(run, plan) {
+  const jobs = run.queue.filter((j) => j.prefix === plan.prefix);
+  const done = jobs.filter((j) => j.state === 'done');
+  const excluded = jobs.filter((job) => reviewedTail(run, job));
+  const total = done[0]?.parsed.total ?? null;
+  const pages = done[0]?.parsed.lastPage ?? null;
+  const rows = done.reduce((n, j) => n + j.parsed.rowCount, 0);
+  const paths = done.flatMap((job) => listedPaths(job.parsed));
+  const uniqueURLs = new Set(paths).size;
+  const observed = jobs.filter((job) => job.parsed);
+  const missingPages = pages
+    ? Array.from({ length: pages }, (_, i) => i + 1).filter(
+        (page) => ![...done, ...excluded].some((j) => j.page === page),
+      )
+    : [1];
+  const listedConsistent =
+    !missingPages.length &&
+    rows === uniqueURLs &&
+    paths.length === rows &&
+    done.every(
+      (job) =>
+        job.page <= pages &&
+        job.parsed.rowCount <= 100 &&
+        (pages === 1 || job.parsed.rowCount > 0),
     );
-    const uniqueURLs = new Set(paths).size;
-    const observed = jobs.filter((job) => job.parsed);
-    const missingPages = pages
-      ? Array.from({ length: pages }, (_, i) => i + 1).filter(
-          (page) => ![...done, ...excluded].some((j) => j.page === page),
-        )
-      : [1];
-    const listedConsistent =
-      !missingPages.length &&
-      rows === uniqueURLs &&
-      paths.length === rows &&
-      done.every(
-        (job) =>
-          job.page <= pages &&
-          job.parsed.rowCount <= 100 &&
-          (pages === 1 || job.parsed.rowCount > 0),
-      );
 
-    return {
-      ...plan,
-      ...(run.kind === 'kanji'
-        ? {
-            observedRows: observed.reduce(
-              (count, job) => count + job.parsed.rowCount,
-              0,
-            ),
-            observedUniqueURLs: new Set(
-              observed.flatMap((job) =>
-                [...job.parsed.records, ...job.parsed.diagnostics].map(
-                  (record) => record.path,
-                ),
-              ),
-            ).size,
-            observedUnresolved: observed.reduce(
-              (count, job) => count + job.parsed.diagnostics.length,
-              0,
-            ),
-            failedPages: jobs
-              .filter((job) => job.state === 'failed')
-              .map((job) => job.page)
-              .sort((a, b) => a - b),
-            unfetchedPages: jobs
-              .filter((job) => !job.bodyFile)
-              .map((job) => job.page)
-              .sort((a, b) => a - b),
-            actualTotal: listedConsistent ? rows : null,
-            countDifference: listedConsistent ? rows - total : null,
-            ...(excluded.length
-              ? {
-                  excludedPages: excluded.map(({ page, exclusion }) => ({
-                    page,
-                    ...exclusion,
-                  })),
-                }
-              : {}),
-          }
-        : {}),
-      verification:
-        !missingPages.length && (run.kind !== 'kanji' || listedConsistent)
-          ? 'verified'
-          : 'unconfirmed',
-      total,
-      pages,
-      rows,
-      uniqueURLs,
-      duplicateRows: paths.length - uniqueURLs,
-      missingPages,
-      consistent:
-        total !== null &&
-        (run.kind === 'kanji'
-          ? listedConsistent
-          : rows === total && uniqueURLs === total) &&
-        done.every(
-          (j) => j.parsed.total === total && j.parsed.lastPage === pages,
-        ),
-      unresolved: done.reduce((n, j) => n + j.parsed.diagnostics.length, 0),
-    };
-  });
-  const records = [
-    ...baseRecords(run),
-    ...run.queue
-      .filter((j) => j.state === 'done')
-      .flatMap((j) => j.parsed.records),
-  ];
+  return {
+    ...plan,
+    ...(run.kind === 'kanji'
+      ? {
+          observedRows: observed.reduce(
+            (count, job) => count + job.parsed.rowCount,
+            0,
+          ),
+          observedUniqueURLs: new Set(
+            observed.flatMap((job) => listedPaths(job.parsed)),
+          ).size,
+          observedUnresolved: observed.reduce(
+            (count, job) => count + job.parsed.diagnostics.length,
+            0,
+          ),
+          failedPages: jobs
+            .filter((job) => job.state === 'failed')
+            .map((job) => job.page)
+            .sort((a, b) => a - b),
+          unfetchedPages: jobs
+            .filter((job) => !job.bodyFile)
+            .map((job) => job.page)
+            .sort((a, b) => a - b),
+          actualTotal: listedConsistent ? rows : null,
+          countDifference: listedConsistent ? rows - total : null,
+          ...(excluded.length
+            ? {
+                excludedPages: excluded.map(({ page, exclusion }) => ({
+                  page,
+                  ...exclusion,
+                })),
+              }
+            : {}),
+        }
+      : {}),
+    verification:
+      !missingPages.length && (run.kind !== 'kanji' || listedConsistent)
+        ? 'verified'
+        : 'unconfirmed',
+    total,
+    pages,
+    rows,
+    uniqueURLs,
+    duplicateRows: paths.length - uniqueURLs,
+    missingPages,
+    consistent:
+      total !== null &&
+      (run.kind === 'kanji'
+        ? listedConsistent
+        : rows === total && uniqueURLs === total) &&
+      done.every(
+        (j) => j.parsed.total === total && j.parsed.lastPage === pages,
+      ),
+    unresolved: done.reduce((n, j) => n + j.parsed.diagnostics.length, 0),
+  };
+}
+
+function findRecordConflicts(run) {
   const byPath = new Map(),
     conflicts = [];
 
@@ -623,6 +613,14 @@ export function reportRun(run) {
 
     byPath.set(key, signature);
   }
+
+  return conflicts;
+}
+
+export function reportRun(run) {
+  const prefixes = run.prefixPlan.map((plan) => reportPrefix(run, plan));
+  const records = acceptedRecords(run);
+  const conflicts = findRecordConflicts(run);
 
   return {
     runId: run.runId,
@@ -650,12 +648,7 @@ export async function exportRun(run, outputRoot, { partial = false } = {}) {
     );
 
   const adapter = runAdapter(run);
-  const records = [
-    ...baseRecords(run),
-    ...run.queue
-      .filter((j) => j.state === 'done')
-      .flatMap((j) => j.parsed.records),
-  ];
+  const records = acceptedRecords(run);
   const excluded = new Set(report.conflicts);
   const dictionary = adapter.dictionary(
     records.filter((r) => !excluded.has(r.path)),

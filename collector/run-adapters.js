@@ -49,6 +49,15 @@ export function baseRecords(run) {
   return run.kind === 'kanji' ? (run.baseRecords ?? []) : [];
 }
 
+export function acceptedRecords(run) {
+  return [
+    ...baseRecords(run),
+    ...run.queue
+      .filter((job) => job.state === 'done')
+      .flatMap((job) => job.parsed.records),
+  ];
+}
+
 export function kanjiManifestDetails(run, report, dictionary) {
   if (run.kind !== 'kanji') return {};
 

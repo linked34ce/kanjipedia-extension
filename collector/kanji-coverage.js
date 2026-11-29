@@ -1,6 +1,7 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { readJSON, hash } from './store.js';
+import { acceptedRecords } from './run-adapters.js';
 import { auditSummary, extractStrokeIndex } from './kanji-audit.js';
 import { stableKanjiDictionary } from '../shared/kanji.js';
 import { publicCoverageAudit } from '../shared/kanji-coverage.js';
@@ -17,12 +18,7 @@ import {
 
 export async function enrichCoverageAudit(run, local) {
   if (run.kind !== 'kanji') throw new Error('網羅性の補完は漢字run専用です');
-  const dictionary = stableKanjiDictionary([
-    ...(run.baseRecords ?? []),
-    ...run.queue
-      .filter((j) => j.state === 'done')
-      .flatMap((j) => j.parsed.records),
-  ]);
+  const dictionary = stableKanjiDictionary(acceptedRecords(run));
   const dictionarySha256 = hash(`${JSON.stringify(dictionary, null, 2)}\n`);
   const aliases = run.aliases
     ? validateKanjiAliases(run.aliases, dictionary)
