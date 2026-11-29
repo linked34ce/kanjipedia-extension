@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "parserVersion": "1.4.0",
   "runId": "7c68f429-7936-4917-b644-2d0779e8a704",
-  "generatedAt": "2026-11-28T17:25:01.916Z",
+  "generatedAt": "2026-11-29T03:49:06.020Z",
   "runCreatedAt": "2026-11-18T15:20:54.946Z",
   "startedAt": "2026-11-17T16:27:17.210Z",
   "finishedAt": "2026-11-18T22:46:09.827Z",
@@ -7358,14 +7358,13 @@
       "﨟"
     ],
     "missing": [
-      "言葉見出しで観測した未対応の文字・画像・IVSの確認（対象外の3字・4画像を除く）",
-      "言葉の検索一覧と詳細見出しの表記差・字形衝突の文脈確認"
+      "未取得の言葉詳細に固有の表記差・字形衝突・未知構造は未検証（対象外の3字・4画像を除く）"
     ],
     "pending": [],
     "audit": {
       "dictionarySha256": "2fa574c9f1ea79e130b3b06ac5c09f6d077ccb98194556dd4ed3e3afa1cc5458",
-      "aliasesSha256": "12599a2e4ea1be20858fc1a61d299b10d58311ccea811819113a489e002109e4",
-      "checkedAt": "2026-11-28T17:25:00.865Z",
+      "aliasesSha256": "eb2bc31794c2630eb5c1a00ccd91f650b2dae6d02837473804ffc2b00d165fa4",
+      "checkedAt": "2026-11-29T03:49:04.986Z",
       "checks": [
         {
           "scope": "parent-index",
@@ -7392,8 +7391,8 @@
           "status": "incomplete",
           "source": "https://kanji.jitenon.jp/cat/kyu01",
           "referenceItems": 3739,
-          "matchedItems": 3502,
-          "unresolvedItems": 237,
+          "matchedItems": 3503,
+          "unresolvedItems": 236,
           "note": "参考照合として、利用者指定の非公式1級・準1級一覧と採用済みUnicodeキーを比較。言葉見出しの未対応とは別に記録する。"
         },
         {
@@ -7403,7 +7402,7 @@
           "referenceItems": 631,
           "matchedItems": 631,
           "unresolvedItems": 0,
-          "note": "索引の添字と転送先で631件の参照を照合。確認済みの文字別表記528文字・画像別表記237URLを保持。追加調査は言葉見出しで観測した未対応に絞る。利用者が漢検配当外として指定した3字（珎・葫・鈇）と4語中の画像（詘・藿・箠・杇）は対応対象外。"
+          "note": "索引の添字と転送先で631件の参照を照合。確認済みの文字別表記529文字・画像別表記237URLを保持。追加調査は言葉見出しで観測した未対応に絞る。利用者が漢検配当外として指定した3字（珎・葫・鈇）と4語中の画像（詘・藿・箠・杇）は対応対象外。"
         },
         {
           "scope": "ivs",
@@ -7414,8 +7413,7 @@
         }
       ],
       "missing": [
-        "言葉見出しで観測した未対応の文字・画像・IVSの確認（対象外の3字・4画像を除く）",
-        "言葉の検索一覧と詳細見出しの表記差・字形衝突の文脈確認"
+        "未取得の言葉詳細に固有の表記差・字形衝突・未知構造は未検証（対象外の3字・4画像を除く）"
       ]
     }
   },
@@ -7425,7 +7423,7 @@
   "redistribution": "github-only-user-approved",
   "contextsSha256": "8cb236cdadb0e74e5a52ac0a92a172445e0188fef3104a99c292451673fadb1b",
   "contextRecords": 46,
-  "aliasesSha256": "12599a2e4ea1be20858fc1a61d299b10d58311ccea811819113a489e002109e4",
-  "aliasCharacters": 528,
+  "aliasesSha256": "eb2bc31794c2630eb5c1a00ccd91f650b2dae6d02837473804ffc2b00d165fa4",
+  "aliasCharacters": 529,
   "aliasImages": 237
 }

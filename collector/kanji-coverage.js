@@ -159,8 +159,7 @@ export async function enrichCoverageAudit(run, local) {
     ...(parentMissing || additional
       ? ['総画数索引と読み検索の親字URL差分']
       : []),
-    '言葉見出しで観測した未対応の文字・画像・IVSの確認（対象外の3字・4画像を除く）',
-    '言葉の検索一覧と詳細見出しの表記差・字形衝突の文脈確認',
+    '未取得の言葉詳細に固有の表記差・字形衝突・未知構造は未検証（対象外の3字・4画像を除く）',
   ];
   const audit = publicCoverageAudit(
     {

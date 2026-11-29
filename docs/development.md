@@ -262,6 +262,8 @@ node scripts/package-data.js --input data/published/dictionary.json --kanji-inpu
 
 少数調査の`kanji-alias-probes`・`kanji-alias-articles`・`kanji-alias-words`は、それぞれ確認対象6検索・4親字記事・2言葉記事です。既存の共有ゲートと保存応答を使います。採用範囲・保留は[網羅性の記録](kanji-coverage.md#確認済みの別表記をリンクへ反映)、保存記事を使ったブラウザ検証は`node tests/browser-kotoba.js --evidence`を参照してください。
 
+`survey --group kanji-alias-zou --max-requests 4`は「弉」の対応を確認した奘の親字記事と言葉2記事を扱います。`kanji-collision-words`には、保留行の棚卸しで見つかった「芸える」も含めています。取得済み本文は再利用し、`--refresh`を付けない限り再取得しません。採用結果と点検範囲は[網羅性の照合](kanji-coverage.md)に記録しています。
+
 別表記406字の採用後も既存の言葉辞書に現れた未対応19文字は、次の少数調査で確認します。全収録文字を一字ずつ検索する方式ではありません。
 
 ```powershell

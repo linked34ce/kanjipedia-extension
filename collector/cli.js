@@ -108,6 +108,9 @@ try {
       'survey --group kanji-alias-word-probes|kanji-alias-word-articles [--max-requests 20] (未対応19文字の候補検索・記事確認)',
     );
     console.log(
+      'survey --group kanji-alias-zou [--max-requests 4] (弉の別表記確認・奘と関連する言葉2記事)',
+    );
+    console.log(
       'survey --group kanji-collisions|kanji-collision-words [--refresh]\nenrich-contexts-kanji --run ID (offline; 確認済みの芸の文脈を保存証跡から補完)',
     );
     console.log(
@@ -211,6 +214,11 @@ try {
       );
     } else if (command === 'survey') {
       const groups = {
+        'kanji-alias-zou': [
+          'https://www.kanjipedia.jp/kanji/0004233000',
+          'https://www.kanjipedia.jp/kotoba/0000120200',
+          'https://www.kanjipedia.jp/kotoba/0000120300',
+        ],
         'kanji-alias-word-probes': wordAliasProbeCharacters.map(kanjiSearchURL),
         'kanji-alias-words': ['0001857000', '0002306400'].map(
           (id) => `https://www.kanjipedia.jp/kotoba/${id}`,
@@ -275,6 +283,7 @@ try {
           'https://www.kanjipedia.jp/kanji/0001828800',
         ],
         'kanji-collision-words': [
+          '0001829400',
           '0000211800',
           '0001180700',
           '0001180800',

@@ -25,6 +25,60 @@ const expected = [
 ];
 const variants = new Map([
   [
+    `${origin}/kotoba/0001829400`,
+    {
+      markup: '<sup>△</sup>芸える',
+      reading: 'う－える',
+      sidebar:
+        '<div id="kotobaOyajiSection"><p id="kotobaOyaji"><a href="/kanji/0001828800">芸</a></p></div>',
+      links: [{ text: '芸', href: `${origin}/kanji/0001828800` }],
+      savedArticle: true,
+      interactionText: '芸',
+    },
+  ],
+  [
+    `${origin}/kotoba/0000120200`,
+    {
+      markup:
+        '〈<sup>▲</sup>伊<sup>▲</sup>弉諾尊〉・〈<sup>▲</sup>伊邪那岐命〉',
+      reading: 'いざなぎのみこと',
+      links: [
+        { text: '伊', href: `${origin}/kanji/0000119800` },
+        { text: '弉', href: `${origin}/kanji/0004233000` },
+        { text: '諾', href: `${origin}/kanji/0004539500` },
+        { text: '尊', href: `${origin}/kanji/0004383300` },
+        { text: '伊', href: `${origin}/kanji/0000119800` },
+        { text: '邪', href: `${origin}/kanji/0002993400` },
+        { text: '那', href: `${origin}/kanji/0005370300` },
+        { text: '岐', href: `${origin}/kanji/0001193400` },
+        { text: '命', href: `${origin}/kanji/0006674800` },
+      ],
+      savedArticle: true,
+      interactionText: '弉',
+    },
+  ],
+  [
+    `${origin}/kotoba/0000120300`,
+    {
+      markup:
+        '〈<sup>▲</sup>伊<sup>▲</sup>弉<sup>▲</sup>冉尊〉・〈<sup>▲</sup>伊邪那美命〉',
+      reading: 'いざなみのみこと',
+      links: [
+        { text: '伊', href: `${origin}/kanji/0000119800` },
+        { text: '弉', href: `${origin}/kanji/0004233000` },
+        { text: '冉', href: `${origin}/kanji/0004130200` },
+        { text: '尊', href: `${origin}/kanji/0004383300` },
+        { text: '伊', href: `${origin}/kanji/0000119800` },
+        { text: '邪', href: `${origin}/kanji/0002993400` },
+        { text: '那', href: `${origin}/kanji/0005370300` },
+        { text: '美', href: `${origin}/kanji/0005867600` },
+        { text: '命', href: `${origin}/kanji/0006674800` },
+      ],
+      savedArticle: true,
+      interactionText: '弉',
+    },
+  ],
+  [
     `${origin}/kotoba/0000000011`,
     {
       markup: '<sup>▲</sup>唹<sup>▲</sup>囮',
