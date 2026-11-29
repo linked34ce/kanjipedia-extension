@@ -231,6 +231,84 @@ test('再解析の復旧で先行ページの保存応答がキューのハッ�
   assert.deepEqual(await readJSON(path.join(directory, 'run.json')), saved);
 });
 
+async function interruptAcceptedOnlyReparse(t) {
+  const directory = await temporaryDirectory(t);
+  const run = runFor();
+  const { gate } = fakeGate([
+    kanjiSearchFixture({ total: 3, last: 3 }),
+    kanjiSearchFixture({
+      total: 3,
+      last: 3,
+      page: 2,
+      rows: kanjiRow('阿', '0000002900'),
+    }),
+    kanjiSearchFixture({ total: 3, last: 3, page: 3 }),
+  ]);
+  await assert.rejects(processRun(run, directory, gate), /項目URLが反復/);
+  const options = { reparse: true, acceptedOnly: true };
+  let interrupted = false;
+
+  await assert.rejects(
+    processRun(run, directory, null, {
+      ...options,
+      cancelled: () => interrupted,
+      progress: () => {
+        interrupted = true;
+      },
+    }),
+    /Interrupted/,
+  );
+
+  const saved = await readJSON(path.join(directory, 'run.json'));
+  assert.deepEqual(
+    saved.queue.map(({ state }) => state),
+    ['done', 'inflight', 'failed'],
+  );
+
+  return { directory, saved, options };
+}
+
+test('受入済みページだけの再解析を再実行すると中断前の受入範囲と部分辞書を復元する', async (t) => {
+  const { directory, saved, options } = await interruptAcceptedOnlyReparse(t);
+  const failed = structuredClone(saved.queue[2]);
+  const report = await processRun(saved, directory, null, options);
+
+  assert.deepEqual(report.prefixes[0].missingPages, [3]);
+  assert.deepEqual(saved.queue[2], failed);
+
+  const result = await exportRun(saved, path.join(directory, 'out'), {
+    partial: true,
+  });
+  const dictionary = await readJSON(
+    path.join(result.directory, 'dictionary.json'),
+  );
+
+  assert.deepEqual(dictionary.entries['阿'], [{ path: '/kanji/0000002900' }]);
+});
+
+test('受入済みページだけの再解析は保存応答の差し替えを拒否し、元の応答に戻せば復旧できる', async (t) => {
+  const { directory, saved, options } = await interruptAcceptedOnlyReparse(t);
+  const evidencePath = path.join(directory, '3042-2.response.json');
+  const htmlPath = path.join(directory, '3042-2.html');
+  const original = await readJSON(evidencePath);
+  const body = original.body + '<!-- 改変 -->';
+
+  await writeJSON(evidencePath, { ...original, body, bodyHash: hash(body) });
+  await fs.writeFile(htmlPath, body);
+
+  await assert.rejects(
+    processRun(saved, directory, null, options),
+    /受入済みページの保存応答のハッシュ/,
+  );
+
+  await writeJSON(evidencePath, original);
+  await fs.writeFile(htmlPath, original.body);
+  const retry = await readJSON(path.join(directory, 'run.json'));
+  const report = await processRun(retry, directory, null, options);
+
+  assert.deepEqual(report.prefixes[0].missingPages, [3]);
+});
+
 test('漢字の複数ページと0件を専用runで完了し、基準辞書を保って安定出力する', async (t) => {
   const directory = await temporaryDirectory(t);
   const run = runFor(['あ', 'ゔ']);

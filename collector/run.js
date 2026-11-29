@@ -233,7 +233,11 @@ async function verifyTailEvidence(run, directory, job, recovered) {
 
   // 再解析で消えた解析結果は、保存応答で復元してから除外の成立条件を照合する。
   for (const previous of prior) {
-    if (recovered && previous.state === 'inflight' && previous.bodyFile) {
+    if (
+      recovered &&
+      (previous.reparseAcceptedHash ||
+        (previous.state === 'inflight' && previous.bodyFile))
+    ) {
       const saved = await restoreTailPage(run, directory, previous);
       const parsed = parsePage(run, previous, saved);
 
@@ -400,7 +404,12 @@ export async function processRun(
 
   const selected = acceptedOnly
     ? new Set(
-        run.queue.filter((job) => job.state === 'done' || recovered.has(job)),
+        run.queue.filter(
+          (job) =>
+            job.state === 'done' ||
+            job.reparseAcceptedHash ||
+            recovered.has(job),
+        ),
       )
     : null;
 
@@ -412,6 +421,13 @@ export async function processRun(
         job.state !== 'excluded' &&
         (selected ? selected.has(job) : job.bodyFile)
       ) {
+        // 解析結果を外しても、中断前の受入範囲と根拠のハッシュはキューに残す。
+        if (
+          run.kind === 'kanji' &&
+          (job.state === 'done' || recovered.has(job))
+        )
+          job.reparseAcceptedHash ??= job.bodyHash;
+
         job.state = 'inflight';
         delete job.parsed;
       }
@@ -435,6 +451,8 @@ export async function processRun(
     if (cancelled()) throw new Stop('Interrupted; queue saved', 2);
 
     if (job.state === 'done' || job.state === 'excluded') continue;
+
+    const acceptedHash = job.reparseAcceptedHash;
 
     try {
       if (run.kind === 'kanji' && job.conditions !== adapter.conditions)
@@ -464,6 +482,9 @@ export async function processRun(
 
       const { evidence } = page;
 
+      if (reparse && acceptedHash && evidence.bodyHash !== acceptedHash)
+        throw new Stop('受入済みページの保存応答のハッシュが一致しません');
+
       Object.assign(job, {
         bodyFile: files.bodyFile,
         bodyHash: evidence.bodyHash,
@@ -476,6 +497,7 @@ export async function processRun(
 
       acceptPage(run, job, parsed);
       delete job.error;
+      delete job.reparseAcceptedHash;
       await save();
       progress({
         prefix: job.prefix,
@@ -489,6 +511,7 @@ export async function processRun(
       job.state =
         error instanceof Stop && error.code === 2 ? 'pending' : 'failed';
       job.error = error.message;
+      if (acceptedHash) job.reparseAcceptedHash = acceptedHash;
       run.complete = false;
       await save();
 
