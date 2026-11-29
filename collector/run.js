@@ -491,6 +491,42 @@ export async function processRun(
   return reportRun(run);
 }
 
+function describeKanjiPages(jobs, excluded, actualTotal, total) {
+  const observed = jobs.filter((job) => job.parsed);
+
+  return {
+    observedRows: observed.reduce(
+      (count, job) => count + job.parsed.rowCount,
+      0,
+    ),
+    observedUniqueURLs: new Set(
+      observed.flatMap((job) => listedPaths(job.parsed)),
+    ).size,
+    observedUnresolved: observed.reduce(
+      (count, job) => count + job.parsed.diagnostics.length,
+      0,
+    ),
+    failedPages: jobs
+      .filter((job) => job.state === 'failed')
+      .map((job) => job.page)
+      .sort((a, b) => a - b),
+    unfetchedPages: jobs
+      .filter((job) => !job.bodyFile)
+      .map((job) => job.page)
+      .sort((a, b) => a - b),
+    actualTotal,
+    countDifference: actualTotal === null ? null : actualTotal - total,
+    ...(excluded.length
+      ? {
+          excludedPages: excluded.map(({ page, exclusion }) => ({
+            page,
+            ...exclusion,
+          })),
+        }
+      : {}),
+  };
+}
+
 function reportPrefix(run, plan) {
   const jobs = run.queue.filter((j) => j.prefix === plan.prefix);
   const done = jobs.filter((j) => j.state === 'done');
@@ -500,10 +536,10 @@ function reportPrefix(run, plan) {
   const rows = done.reduce((n, j) => n + j.parsed.rowCount, 0);
   const paths = done.flatMap((job) => listedPaths(job.parsed));
   const uniqueURLs = new Set(paths).size;
-  const observed = jobs.filter((job) => job.parsed);
+  const receivedPages = new Set([...done, ...excluded].map((job) => job.page));
   const missingPages = pages
     ? Array.from({ length: pages }, (_, i) => i + 1).filter(
-        (page) => ![...done, ...excluded].some((j) => j.page === page),
+        (page) => !receivedPages.has(page),
       )
     : [1];
   const listedConsistent =
@@ -520,37 +556,12 @@ function reportPrefix(run, plan) {
   return {
     ...plan,
     ...(run.kind === 'kanji'
-      ? {
-          observedRows: observed.reduce(
-            (count, job) => count + job.parsed.rowCount,
-            0,
-          ),
-          observedUniqueURLs: new Set(
-            observed.flatMap((job) => listedPaths(job.parsed)),
-          ).size,
-          observedUnresolved: observed.reduce(
-            (count, job) => count + job.parsed.diagnostics.length,
-            0,
-          ),
-          failedPages: jobs
-            .filter((job) => job.state === 'failed')
-            .map((job) => job.page)
-            .sort((a, b) => a - b),
-          unfetchedPages: jobs
-            .filter((job) => !job.bodyFile)
-            .map((job) => job.page)
-            .sort((a, b) => a - b),
-          actualTotal: listedConsistent ? rows : null,
-          countDifference: listedConsistent ? rows - total : null,
-          ...(excluded.length
-            ? {
-                excludedPages: excluded.map(({ page, exclusion }) => ({
-                  page,
-                  ...exclusion,
-                })),
-              }
-            : {}),
-        }
+      ? describeKanjiPages(
+          jobs,
+          excluded,
+          listedConsistent ? rows : null,
+          total,
+        )
       : {}),
     verification:
       !missingPages.length && (run.kind !== 'kanji' || listedConsistent)

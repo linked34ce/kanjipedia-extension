@@ -10,7 +10,7 @@ import {
   atomicWrite,
   hash,
 } from './store.js';
-import { HttpGate, Stop } from './http.js';
+import { HttpGate } from './http.js';
 import { processRun, reportRun, exportRun, excludeKanjiTail } from './run.js';
 import { initializeRun } from './cli-runs.js';
 import { reviewVariants } from './review.js';
