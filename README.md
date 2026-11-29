@@ -4,7 +4,7 @@
 
 ## 導入
 
-1. [GitHubリポジトリ](https://github.com/linked34ce/kanjipedia-extension)の「Code」→「Download ZIP」からダウンロードし、ZIPを展開する。
+1. [拡張機能をダウンロード（ZIP）](https://github.com/linked34ce/kanjipedia-extension/releases/latest/download/kanjipedia-extension.zip)をクリックし、ZIPを展開する。
 2. Chromeで `chrome://extensions` を開き、デベロッパーモードを有効にする。
 3. 「パッケージ化されていない拡張機能を読み込む」を押し、展開したフォルダー内の `extension` フォルダーを選ぶ。
 4. 漢字ペディアの漢字個別ページ、または言葉個別ページを開く。すでに開いている場合はページを更新する。
@@ -38,7 +38,7 @@
 
 ## 更新の反映
 
-拡張のファイルを更新したら、`chrome://extensions` でこの拡張の再読み込みボタンを押し、対象ページを更新してください。
+最新版のZIPをダウンロードして展開し、読み込み済みの `extension` フォルダー内のファイルを差し替えます。`chrome://extensions` でこの拡張の再読み込みボタンを押し、対象ページを更新してください。
 
 ## 無効化・削除
 

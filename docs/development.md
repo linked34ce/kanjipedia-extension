@@ -176,6 +176,17 @@ node tests/browser.js --input data/published/dictionary.json --html .local/accep
 
 ## GitHub向けの公開データと配布
 
+### 拡張機能のZIP
+
+READMEのダウンロードリンクは、GitHub Releasesの最新版に添付した `kanjipedia-extension.zip` を参照します。公開するときは `extension/manifest.json` のバージョンに `v` を付けたタグを使い、対象コミットからChromeの読み込みに必要なファイルをまとめます。
+
+```powershell
+$releaseCommit = git rev-parse HEAD
+git archive --format=zip --output=.local/tmp/extension-release/kanjipedia-extension.zip $releaseCommit extension/manifest.json extension/content.css extension/content.js extension/data.js extension/kotoba.js extension/kanji-data.js
+```
+
+実行前に[一時ファイルの運用](#一時ファイルの運用)に従って出力先を用意します。ZIP内の `extension/` にmanifestと参照先がそろっていることを確認し、同じコミットを指すGitHubリリースにこのファイル名で添付します。リリースを最新版として公開し、READMEからダウンロードを確認します。
+
 ### 言葉見出し用の漢字対応表
 
 少数調査は既存の共有ゲート・ロック・日次枠を使います。次の調査グループは保存済み応答を再利用し、`--refresh`を明示した場合のみ再取得します。`kotoba-kanji`は螺旋と螺・旋の完全一致検索、`kanji-articles`は照合済みの両漢字本文、`kotoba-style`は螺旋から参照されるreset・common・pages・spの4つのCSSです。
@@ -287,4 +298,4 @@ npm run validate
 npm run build
 ```
 
-`package-data.js` は入力manifestのSHA-256と辞書スキーマを検証し、対応表と収集範囲の要約だけを `data/published/` にコピーして拡張をビルドします。途中のrunを公開する場合は入力を `data/partial/RUN_ID/dictionary.json` にし、manifestの `complete: false`、不足ページ、解析保留を維持します。GitHubのZIPを展開した利用者は、収集CLIやNode.jsを実行せず `extension` をChromeへ読み込めます。
+`package-data.js` は入力manifestのSHA-256と辞書スキーマを検証し、対応表と収集範囲の要約だけを `data/published/` にコピーして拡張をビルドします。途中のrunを公開する場合は入力を `data/partial/RUN_ID/dictionary.json` にし、manifestの `complete: false`、不足ページ、解析保留を維持します。
